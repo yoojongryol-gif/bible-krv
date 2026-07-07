@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a2744">
+<title>개역한글 성경</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#faf7f2;--card:#ffffff;--ink:#2b2620;--sub:#8a8378;--accent:#8b6f47;--accent2:#1a2744;--line:#e8e2d8}
+[data-theme="dark"]{--bg:#14161c;--card:#1e2230;--ink:#e8e4dc;--sub:#8b8fa0;--accent:#c9a876;--accent2:#aebadb;--line:#2c3244}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Serif KR','Apple SD Gothic Neo',serif;background:var(--bg);color:var(--ink);min-height:100vh;transition:background .3s}
+header{position:sticky;top:0;z-index:10;background:var(--accent2);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;font-weight:700;flex:1;cursor:pointer}
+header button{background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:8px;padding:7px 11px;font-size:14px;cursor:pointer}
+main{max-width:720px;margin:0 auto;padding:14px 14px calc(env(safe-area-inset-bottom) + 80px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.daily{border-left:4px solid var(--accent)}
+.daily .v{font-size:15.5px;line-height:1.75;margin:6px 0}
+.daily .ref{color:var(--accent);font-size:13px;font-weight:700}
+.sect{font-size:13px;color:var(--sub);font-weight:700;margin:16px 4px 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:7px}
+.grid button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 2px;font-size:13.5px;color:var(--ink);cursor:pointer;font-family:inherit}
+.grid button:active{background:var(--accent);color:#fff}
+.grid.nums button{padding:12px 2px;font-size:15px}
+#reader .vrow{display:flex;gap:9px;padding:5px 2px;line-height:1.85;font-size:var(--fs,17px)}
+#reader .vn{color:var(--accent);font-size:.72em;font-weight:700;min-width:1.6em;text-align:right;padding-top:.42em;user-select:none}
+#reader .vt{flex:1}
+.vrow.hl{background:linear-gradient(90deg,rgba(139,111,71,.14),transparent);border-radius:8px}
+.vrow.bm .vt::after{content:' 🔖';font-size:.8em}
+.chnav{display:flex;justify-content:space-between;align-items:center;margin:14px 0;gap:8px}
+.chnav button{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;color:var(--ink);cursor:pointer;font-family:inherit}
+.toolbar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px calc(env(safe-area-inset-bottom) + 8px);z-index:10}
+.toolbar button{background:none;border:none;color:var(--sub);font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-family:inherit;min-width:56px}
+.toolbar button .ic{font-size:19px}
+.toolbar button.on{color:var(--accent)}
+#searchBox{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;background:var(--card);color:var(--ink);font-family:inherit}
+.sres{cursor:pointer}
+.sres .ref{color:var(--accent);font-weight:700;font-size:13px}
+.sres .tx{font-size:14.5px;line-height:1.65;margin-top:3px}
+.sres b{color:var(--accent);font-weight:700}
+.muted{color:var(--sub);font-size:13.5px;text-align:center;padding:20px 0}
+.fsctl{display:flex;gap:8px;align-items:center;justify-content:center;margin:10px 0}
+.fsctl button{background:var(--card);border:1px solid var(--line);border-radius:8px;width:42px;height:36px;font-size:16px;color:var(--ink);cursor:pointer}
+.bmrow{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.bmrow:last-child{border:none}
+.bmrow .del{color:var(--sub);background:none;border:none;font-size:16px;cursor:pointer;padding:4px 8px}
+progress{width:100%;height:6px;border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1 onclick="goHome()">📖 개역한글 성경</h1>
+  <button onclick="adjustFont(-1)">가−</button>
+  <button onclick="adjustFont(1)">가＋</button>
+  <button id="themeBtn" onclick="toggleTheme()">🌙</button>
+</header>
+<main id="app"></main>
+<div class="toolbar">
+  <button onclick="goHome()"><span class="ic">🏠</span>홈</button>
+  <button onclick="viewBooks()"><span class="ic">📚</span>성경</button>
+  <button onclick="viewSearch()"><span class="ic">🔍</span>검색</button>
+  <button onclick="viewBookmarks()"><span class="ic">🔖</span>책갈피</button>
+  <button onclick="resumeReading()"><span class="ic">▶️</span>이어읽기</button>
+</div>
+<script>
+const BOOKS=[["창세기","창"],["출애굽기","출"],["레위기","레"],["민수기","민"],["신명기","신"],["여호수아","수"],["사사기","삿"],["룻기","룻"],["사무엘상","삼상"],["사무엘하","삼하"],["열왕기상","왕상"],["열왕기하","왕하"],["역대상","대상"],["역대하","대하"],["에스라","스"],["느헤미야","느"],["에스더","에"],["욥기","욥"],["시편","시"],["잠언","잠"],["전도서","전"],["아가","아"],["이사야","사"],["예레미야","렘"],["예레미야애가","애"],["에스겔","겔"],["다니엘","단"],["호세아","호"],["요엘","욜"],["아모스","암"],["오바댜","옵"],["요나","욘"],["미가","미"],["나훔","나"],["하박국","합"],["스바냐","습"],["학개","학"],["스가랴","슥"],["말라기","말"],["마태복음","마"],["마가복음","막"],["누가복음","눅"],["요한복음","요"],["사도행전","행"],["로마서","롬"],["고린도전서","고전"],["고린도후서","고후"],["갈라디아서","갈"],["에베소서","엡"],["빌립보서","빌"],["골로새서","골"],["데살로니가전서","살전"],["데살로니가후서","살후"],["디모데전서","딤전"],["디모데후서","딤후"],["디도서","딛"],["빌레몬서","몬"],["히브리서","히"],["야고보서","약"],["베드로전서","벧전"],["베드로후서","벧후"],["요한일서","요일"],["요한이서","요이"],["요한삼서","요삼"],["유다서","유"],["요한계시록","계"]];
+const cache={};
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const LS=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||'null'):localStorage.setItem(k,JSON.stringify(v));
+
+async function loadBook(name){
+  if(cache[name])return cache[name];
+  const r=await fetch('data/'+encodeURIComponent(name)+'.json');
+  const d=await r.json();cache[name]=d;return d;
+}
+
+// ── 테마/폰트 ──
+let theme=LS('theme')||'light';
+function applyTheme(){document.documentElement.dataset.theme=theme;$('#themeBtn').textContent=theme==='dark'?'☀️':'🌙';}
+function toggleTheme(){theme=theme==='dark'?'light':'dark';LS('theme',theme);applyTheme();}
+let fs=LS('fs')||17;
+function applyFont(){document.documentElement.style.setProperty('--fs',fs+'px');}
+function adjustFont(d){fs=Math.min(26,Math.max(13,fs+d));LS('fs',fs);applyFont();}
+
+// ── 홈 (오늘의 말씀) ──
+const DAILY=[["요한복음",3,16],["시편",23,1],["잠언",3,5],["이사야",41,10],["빌립보서",4,13],["로마서",8,28],["시편",121,1],["마태복음",11,28],["여호수아",1,9],["예레미야",29,11],["시편",46,1],["고린도전서",13,4],["갈라디아서",5,22],["시편",119,105],["이사야",40,31],["마태복음",6,33],["요한일서",4,7],["신명기",31,6],["시편",37,5],["히브리서",11,1],["잠언",16,3],["에베소서",2,8],["빌립보서",4,6],["시편",27,1],["로마서",12,2],["미가",6,8],["요한복음",14,6],["시편",103,2],["데살로니가전서",5,16],["누가복음",6,31]];
+async function goHome(){
+  const day=Math.floor(Date.now()/86400000);
+  const [b,c,v]=DAILY[day%DAILY.length];
+  app.innerHTML='<div class="card daily"><div class="ref">오늘의 말씀 · '+b+' '+c+':'+v+'</div><div class="v" id="dv">…</div></div><div class="sect">바로가기</div><div class="card" id="quick"></div>';
+  const d=await loadBook(b);
+  const t=d.chapters[c-1].verses[v-1].text;
+  $('#dv').textContent='"'+t+'"';
+  const last=LS('last');
+  $('#quick').innerHTML=(last?'<div class="bmrow" onclick="openChapter(\''+last[0]+'\','+last[1]+')"><span>▶️ 이어읽기 — '+last[0]+' '+last[1]+'장</span></div>':'')+
+  '<div class="bmrow" onclick="openChapter(\''+b+'\','+c+','+v+')"><span>📖 오늘의 말씀 전체 읽기</span></div>'+
+  '<div class="bmrow" onclick="viewBooks()"><span>📚 성경 목차</span></div>';
+}
+
+// ── 목차 ──
+function viewBooks(){
+  let h='<div class="sect">구약 (39권)</div><div class="grid">';
+  BOOKS.slice(0,39).forEach(b=>h+='<button onclick="viewChapters(\''+b[0]+'\')">'+b[0].replace('열왕기','왕').replace('역대','대').replace('사무엘','삼')+'</button>');
+  h+='</div><div class="sect">신약 (27권)</div><div class="grid">';
+  BOOKS.slice(39).forEach(b=>h+='<button onclick="viewChapters(\''+b[0]+'\')">'+b[0].replace('데살로니가','살').replace('고린도','고').replace('디모데','딤')+'</button>');
+  app.innerHTML=h+'</div>';scrollTo(0,0);
+}
+async function viewChapters(book){
+  const d=await loadBook(book);
+  let h='<div class="sect">'+book+' — 장 선택</div><div class="grid nums">';
+  d.chapters.forEach((c,i)=>h+='<button onclick="openChapter(\''+book+'\','+(i+1)+')">'+(i+1)+'</button>');
+  app.innerHTML=h+'</div>';scrollTo(0,0);
+}
+
+// ── 본문 ──
+async function openChapter(book,ch,hlVerse){
+  const d=await loadBook(book);
+  const c=d.chapters[ch-1];
+  if(!c){viewChapters(book);return;}
+  const bms=LS('bookmarks')||[];
+  let h='<div class="sect">'+book+' '+ch+'장</div><div class="card" id="reader">';
+  c.verses.forEach(v=>{
+    const isBm=bms.some(b=>b[0]===book&&b[1]===ch&&b[2]===v.verse);
+    h+='<div class="vrow'+(hlVerse===v.verse?' hl':'')+(isBm?' bm':'')+'" id="v'+v.verse+'" onclick="toggleBookmark(\''+book+'\','+ch+','+v.verse+')"><span class="vn">'+v.verse+'</span><span class="vt">'+v.text+'</span></div>';
+  });
+  h+='</div><div class="chnav">'+
+    (ch>1?'<button onclick="openChapter(\''+book+'\','+(ch-1)+')">◀ '+(ch-1)+'장</button>':'<button onclick="viewChapters(\''+book+'\')">목차</button>')+
+    '<button onclick="viewChapters(\''+book+'\')">'+book+'</button>'+
+    (ch<d.chapters.length?'<button onclick="openChapter(\''+book+'\','+(ch+1)+')">'+(ch+1)+'장 ▶</button>':'<button onclick="viewBooks()">목차</button>')+
+  '</div>';
+  app.innerHTML=h;
+  LS('last',[book,ch]);
+  location.hash=encodeURIComponent(book)+'/'+ch+(hlVerse?'/'+hlVerse:'');
+  if(hlVerse){setTimeout(()=>{const el=$('#v'+hlVerse);el&&el.scrollIntoView({block:'center'});},60);}
+  else scrollTo(0,0);
+}
+function resumeReading(){const l=LS('last');l?openChapter(l[0],l[1]):viewBooks();}
+
+// ── 책갈피 ──
+function toggleBookmark(book,ch,v){
+  let bms=LS('bookmarks')||[];
+  const i=bms.findIndex(b=>b[0]===book&&b[1]===ch&&b[2]===v);
+  if(i>=0)bms.splice(i,1);else bms.push([book,ch,v]);
+  LS('bookmarks',bms);
+  const el=$('#v'+v);el&&el.classList.toggle('bm',i<0);
+}
+async function viewBookmarks(){
+  const bms=LS('bookmarks')||[];
+  if(!bms.length){app.innerHTML='<div class="muted">책갈피가 없습니다.<br>본문에서 절을 누르면 책갈피에 추가돼요.</div>';return;}
+  let h='<div class="sect">책갈피 ('+bms.length+')</div><div class="card">';
+  for(const[b,c,v]of bms){
+    const d=await loadBook(b);
+    const t=(d.chapters[c-1].verses[v-1]||{}).text||'';
+    h+='<div class="bmrow"><span onclick="openChapter(\''+b+'\','+c+','+v+')" style="flex:1"><span style="color:var(--accent);font-weight:700;font-size:13px">'+b+' '+c+':'+v+'</span><br><span style="font-size:14px">'+t.slice(0,42)+(t.length>42?'…':'')+'</span></span><button class="del" onclick="toggleBookmark(\''+b+'\','+c+','+v+');viewBookmarks()">✕</button></div>';
+  }
+  app.innerHTML=h+'</div>';
+}
+
+// ── 검색 ──
+let allLoaded=false;
+async function loadAll(onProgress){
+  if(allLoaded)return;
+  for(let i=0;i<BOOKS.length;i++){await loadBook(BOOKS[i][0]);onProgress&&onProgress(i+1);}
+  allLoaded=true;
+}
+function viewSearch(){
+  app.innerHTML='<div class="sect">본문 검색</div><input id="searchBox" placeholder="예: 사랑, 믿음 소망, 요 3:16" autocomplete="off"><div id="sres"></div>';
+  const box=$('#searchBox');box.focus();
+  let t;box.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>doSearch(box.value.trim()),350);});
+  box.addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(t);doSearch(box.value.trim());}});
+}
+function parseRef(q){
+  const m=q.match(/^([가-힣]+)\s*(\d+)(?:[:：장\s]\s*(\d+))?[절]?$/);
+  if(!m)return null;
+  const bk=BOOKS.find(b=>b[0]===m[1]||b[1]===m[1]||b[0].startsWith(m[1]));
+  return bk?[bk[0],+m[2],m[3]?+m[3]:null]:null;
+}
+async function doSearch(q){
+  const out=$('#sres');if(!out)return;
+  if(q.length<2){out.innerHTML='<div class="muted">두 글자 이상 입력하세요</div>';return;}
+  const ref=parseRef(q);
+  if(ref){openChapter(ref[0],ref[1],ref[2]||undefined);return;}
+  if(!allLoaded){
+    out.innerHTML='<div class="muted">성경 전체 로딩 중…<progress id="pg" max="66" value="0"></progress></div>';
+    await loadAll(n=>{const p=$('#pg');p&&(p.value=n);});
+  }
+  const terms=q.split(/\s+/).filter(Boolean);
+  const res=[];
+  outer:for(const[bn]of BOOKS){
+    const d=cache[bn];
+    for(const c of d.chapters)for(const v of c.verses){
+      if(terms.every(t=>v.text.includes(t))){
+        res.push([bn,c.chapter,v.verse,v.text]);
+        if(res.length>=200)break outer;
+      }
+    }
+  }
+  if(!res.length){out.innerHTML='<div class="muted">검색 결과가 없습니다</div>';return;}
+  let h='<div class="sect">'+res.length+'건'+(res.length>=200?'+ (상위 200)':'')+'</div>';
+  const esc=s=>{terms.forEach(t=>{s=s.split(t).join('§§'+t+'§§');});return s.replace(/§§([^§]+)§§/g,'<b>$1</b>');};
+  res.forEach(([b,c,v,t])=>{h+='<div class="card sres" onclick="openChapter(\''+b+'\','+c+','+v+')"><div class="ref">'+b+' '+c+':'+v+'</div><div class="tx">'+esc(t)+'</div></div>';});
+  out.innerHTML=h;
+}
+
+// ── 해시 딥링크 (#책이름/장/절 — 교안앱 연동용) ──
+function handleHash(){
+  const h=decodeURIComponent(location.hash.slice(1));
+  if(!h)return false;
+  const[b,c,v]=h.split('/');
+  const bk=BOOKS.find(x=>x[0]===b||x[1]===b);
+  if(bk&&c){openChapter(bk[0],+c,v?+v:undefined);return true;}
+  return false;
+}
+window.addEventListener('hashchange',handleHash);
+
+// ── 초기화 ──
+applyTheme();applyFont();
+if(!handleHash())goHome();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
