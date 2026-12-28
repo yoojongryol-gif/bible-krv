@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>나의 하루</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="성경 1독, 계시록 암송, 묵상, 몸무게, 운동, 가계부, 일정을 한 화면에서 기록하는 앱">
+<meta name="theme-color" content="#eef2f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101614" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="나의 하루">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top"></header>
+<main id="view"><p class="pad">화면을 준비하고 있습니다.</p></main>
+<nav id="nav" aria-label="주 메뉴"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+// 설치형 앱 설정: 본문은 이 저장소의 성경 앱(../data)을 함께 쓴다
+window.PWA = { data: '../data/' };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
+</script>
+<script src="books.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
