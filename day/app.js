@@ -1,0 +1,417 @@
+{
+/* ---------- 도구 ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const p2 = n => String(n).padStart(2, '0');
+const ymd = (d = new Date()) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const toD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const add = (s, n) => { const d = toD(s); d.setDate(d.getDate() + n); return ymd(d); };
+const gap = (a, b) => Math.round((toD(b) - toD(a)) / 864e5);
+const DOW = '일월화수목금토';
+const kd = s => { const d = toD(s); return (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '년 ' : '') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')'; };
+const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const items = doc => Object.entries(Store.get(doc).i || {}).filter(([, v]) => v).map(([id, v]) => ({ id, ...v }));
+const btn = (a, label, cls = 'btn2', data = '') => `<button class="${cls}" data-a="${a}" ${data}>${label}</button>`;
+const ICON = { today: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', bible: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M12 6v5M10 8h4', memorize: 'M5 5h14v11H9l-4 4zM9 9h6M9 12h3', notes: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', log: 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z' };
+
+/* ---------- 설정과 소주제 ---------- */
+const TOPICS = { weight: '몸무게', exercise: '운동', ledger: '가계부', event: '일정', todo: '할일', diary: '일기', routine: '루틴', study: '공부' };
+const HOME = { read: '성경 1독', mem: '계시록 암송', note: '묵상 기록', routine: '루틴', event: '일정', todo: '할일', weight: '몸무게', exercise: '운동', ledger: '가계부', diary: '일기', study: '공부' };
+const set = () => ({ goal: '2027-12-31', order: 'ot', per: 3, rate: 0.9, font: 19, hide: {}, ...Store.get('settings') });
+const on = k => !set().hide[k];
+const UI = { tab: 'today', topic: 'weight', scope: 'day', month: ymd().slice(0, 7), b: 65, c: 0, sel: [], stage: 1, hide: 1, q: null, edit: null, draft: {}, open: new Set() };
+
+/* ---------- 성경 ---------- */
+const cache = {};
+async function book(b) {
+  if (!cache[b]) {
+    const r = await fetch(window.PWA ? PWA.data + encodeURIComponent(BOOKS[b][0]) + '.json' : 'bible/b' + b + '.json'); if (!r.ok) throw Error('load');
+    const j = await r.json(); cache[b] = window.PWA ? j.chapters.map(c => c.verses.map(v => v.text.trim())) : j;
+  }
+  return cache[b];
+}
+const isGap = t => t === '(없음)' || t === '상동' || /^\[?\d+절\]?과 (같음|동일함)\]?$/.test(t);
+const gapText = t => t === '(없음)' ? '이 절은 본문이 없습니다.' : '앞 절에 함께 실려 있습니다.';
+const refName = (b, c, v) => `${BOOKS[b][0]} ${c + 1}${b === 18 ? '편' : '장'}${v == null ? '' : ' ' + v + '절'}`;
+const CH = BOOKS.flatMap((x, b) => Array.from({ length: x[2] }, (_, c) => [b, c]));
+const readDoc = () => 'read-' + (set().round || 1);
+const readMap = () => Store.get(readDoc()).c || {};
+function reading() {
+  const s = set(), t = ymd(), m = readMap();
+  const seq = s.order === 'nt' ? [...CH.filter(x => x[0] > 38), ...CH.filter(x => x[0] < 39)] : CH;
+  const done = seq.filter(([b, c]) => m[b + '-' + c]), today = done.filter(([b, c]) => m[b + '-' + c] === t);
+  const left = seq.filter(([b, c]) => !m[b + '-' + c]);
+  const days = Math.max(1, gap(t, s.goal) + 1), quota = Math.ceil((left.length + today.length) / days);
+  return { done, today, left, quota, list: [...today, ...left.slice(0, Math.max(0, quota - today.length))], days };
+}
+/* ---------- 암송 ---------- */
+const RV = REV.flatMap((n, c) => Array.from({ length: n }, (_, v) => [c + 1, v + 1]));
+const STEP = [0, 1, 3, 7, 14, 30, 60, 120];
+const mem = () => Store.get('mem').v || {};
+function memo() {
+  const t = ymd(), m = mem();
+  const learned = RV.filter(([c, v]) => m[c + '-' + v]?.l > 0);
+  const due = learned.filter(([c, v]) => m[c + '-' + v].due <= t);
+  const newToday = learned.filter(([c, v]) => m[c + '-' + v].on === t).length;
+  const fresh = RV.filter(([c, v]) => !(m[c + '-' + v]?.l > 0));
+  const next = fresh.slice(0, Math.max(0, set().per - newToday));
+  const doneToday = learned.filter(([c, v]) => m[c + '-' + v].at === t).length;
+  return { learned, due, next, newToday, fresh, doneToday };
+}
+const rvText = (c, v) => cache[65] ? cache[65][c - 1][v - 1] : '';
+
+/* ---------- 듣기 ---------- */
+let playing = null;
+function stopTalk() { playing = null; try { speechSynthesis.cancel(); } catch (e) {} mark(); }
+function talk(list, i = 0) {
+  if (!('speechSynthesis' in window)) return toast('이 화면에서는 소리로 들을 수 없습니다.');
+  const me = playing = { list, i }; speechSynthesis.cancel();
+  const go = () => {
+    if (playing !== me) return;
+    if (me.i >= list.length) { playing = null; return render(); }
+    const x = list[me.i], u = new SpeechSynthesisUtterance(x.text);
+    u.lang = 'ko-KR'; u.rate = +set().rate; const v = speechSynthesis.getVoices().find(v => /^ko/i.test(v.lang)); if (v) u.voice = v;
+    u.onend = () => { if (playing === me) { me.i++; go(); } };
+    u.onerror = e => { if (playing === me) { playing = null; render(); if (!/interrupted|cancell?ed/.test(e.error)) toast('소리를 재생하지 못했습니다. 다시 눌러 주세요.'); } };
+    me.cur = u; speechSynthesis.speak(u); mark(x.key);
+  };
+  render(); go();
+}
+function mark(key) { document.querySelectorAll('.v').forEach(e => e.classList.toggle('now', key != null && e.dataset.v === String(key))); }
+
+/* ---------- 입력 양식: 소주제마다 칸만 정하면 저장, 고치기, 지우기가 따라온다 ---------- */
+const CATS = ['식비', '생활', '교통', '주거·통신', '의료', '교육', '경조사', '헌금', '여가', '급여', '기타'];
+const FORMS = {
+  weight: { doc: () => 'weight', id: x => x.d, f: [['d', '날짜', 'date'], ['kg', '몸무게(kg)', 'number', 'step="0.1" min="20" max="300" inputmode="decimal"']] },
+  exercise: { doc: x => 'ex-' + x.d.slice(0, 4), f: [['d', '날짜', 'date'], ['name', '종목', 'text', 'placeholder="예: 스쿼트"'], ['min', '시간(분)', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['sets', '세트', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['memo', '메모', 'text', 'data-opt="1"', 1]] },
+  ledger: { doc: x => 'led-' + x.d.slice(0, 7), f: [['d', '날짜', 'date'], ['k', '구분', ['지출', '수입']], ['amt', '금액(원)', 'number', 'min="1" inputmode="numeric"'], ['cat', '분류', CATS], ['pay', '카드·계좌', 'text', 'data-opt="1" placeholder="예: 현금"'], ['memo', '내용', 'text', 'data-opt="1"', 1]] },
+  event: { doc: () => 'event', f: [['title', '일정', 'text', '', 1], ['d', '날짜', 'date'], ['s', '시작', 'time', 'data-opt="1"'], ['e', '끝', 'time', 'data-opt="1"'], ['rep', '반복', ['없음', '매일', '매주', '매월', '매년']], ['place', '장소', 'text', 'data-opt="1"', 1]] },
+  todo: { doc: () => 'todo', f: [['title', '할일', 'text', '', 1], ['due', '기한', 'date', 'data-opt="1"'], ['imp', '중요도', ['보통', '높음']]] },
+  diary: { doc: x => 'dia-' + x.d.slice(0, 7), id: x => x.d, f: [['d', '날짜', 'date'], ['text', '오늘 하루', 'area', '', 1]] },
+  routine: { doc: () => 'routine', f: [['name', '루틴 이름', 'text', 'placeholder="예: 독서"', 1]] },
+  study: { doc: () => 'study', f: [['q', '앞면(질문)', 'text', '', 1], ['a', '뒷면(답)', 'area', '', 1]] }
+};
+const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', routine: '루틴 추가', study: '카드 추가' };
+function form(k, pre = 'f') {
+  const F = FORMS[k], ed = UI.edit?.k === k ? UI.edit.x : null;
+  const val = n => ed ? ed[n] ?? '' : n === 'd' ? ymd() : '';
+  return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${F.f.map(([n, l, t, at = '', full]) => {
+    const id = `${pre}-${k}-${n}${ed ? '-' + ed.id : ''}`, v = UI.draft[id] ?? val(n);
+    const el = Array.isArray(t) ? `<select id="${id}" data-n="${n}">${t.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`
+      : t === 'area' ? `<textarea id="${id}" data-n="${n}" ${at}>${esc(v)}</textarea>`
+      : `<input id="${id}" data-n="${n}" type="${t}" ${at} value="${esc(v)}">`;
+    return `<label class="${full ? 'full' : ''}">${l}${el}</label>`;
+  }).join('')}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : ''}</div></form>`;
+}
+function submit(fm) {
+  const k = fm.dataset.form, F = FORMS[k], x = {}; let bad = null;
+  fm.querySelectorAll('[data-n]').forEach(e => {
+    let v = e.value.trim();
+    if (e.type === 'number' && v) v = Number(v);
+    if (!bad && ((v === '' && !e.dataset.opt) || !e.checkValidity())) bad = e;
+    x[e.dataset.n] = v;
+  });
+  if (bad) { bad.focus(); return toast(`${bad.closest('label').firstChild.textContent} 칸을 확인해 주세요.`); }
+  if (k === 'event' && x.s && x.e && x.e < x.s) return toast('끝나는 시간이 시작보다 빠릅니다.');
+  const ed = UI.edit?.k === k ? UI.edit.x : null, id = F.id ? F.id(x) : ed ? ed.id : uid();
+  fm.querySelectorAll('[data-n]').forEach(e => delete UI.draft[e.id]);
+  UI.edit = null;
+  if (k === 'diary' && !ed) { const old = items(F.doc(x)).find(y => y.id === id); if (old) x.text = old.text + '\n' + x.text; }
+  if (ed && (F.doc(ed) !== F.doc(x) || ed.id !== id)) Store.patch(F.doc(ed), { i: { [ed.id]: null } });
+  if (k === 'study' && !ed) { x.l = 0; x.due = ymd(); }
+  Store.patch(F.doc(x), { i: { [id]: x } });
+  if (x.d && k === 'ledger') UI.month = x.d.slice(0, 7);
+  toast('저장했습니다.');
+}
+const find = (k, id, d) => items(FORMS[k].doc({ d: d || '0000-00-00' })).find(x => x.id === id);
+const acts = (k, x) => `${btn('edit', '고치기', 'link', `data-k="${k}" data-id="${esc(x.id)}" data-d="${esc(x.d || '')}"`)}${btn('del', '지우기', 'link danger', `data-k="${k}" data-id="${esc(x.id)}" data-d="${esc(x.d || '')}"`)}`;
+
+/* ---------- 소주제 자료 ---------- */
+const occurs = (e, d) => { if (d < e.d) return false; const a = toD(e.d), b = toD(d); return e.d === d || e.rep === '매일' || (e.rep === '매주' && a.getDay() === b.getDay()) || (e.rep === '매월' && a.getDate() === b.getDate()) || (e.rep === '매년' && e.d.slice(5) === d.slice(5)); };
+const evs = d => items('event').filter(e => occurs(e, d)).sort((a, b) => (a.s || '').localeCompare(b.s || ''));
+const rng = () => { const t = ymd(); if (UI.scope === 'day') return [t, t]; if (UI.scope === 'week') { const a = add(t, -((toD(t).getDay() + 6) % 7)); return [a, add(a, 6)]; } const y = toD(t); return [t.slice(0, 8) + '01', ymd(new Date(y.getFullYear(), y.getMonth() + 1, 0))]; };
+const days = ([a, b]) => Array.from({ length: gap(a, b) + 1 }, (_, i) => add(a, i));
+const inR = (d, [a, b]) => d >= a && d <= b;
+const exAll = () => Store.ids('ex-').flatMap(items).sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id));
+const wts = () => items('weight').sort((a, b) => a.d.localeCompare(b.d));
+const led = m => items('led-' + m).sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id));
+const sum = (l, k) => l.filter(x => x.k === k).reduce((s, x) => s + x.amt, 0);
+const notes = () => Store.ids('note-').map(id => ({ id, ...Store.get(id) })).filter(n => !n.del && n.text).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+const AUTO = { read: ['성경 읽기', d => Object.values(readMap()).includes(d)], mem: ['계시록 암송', d => Object.values(mem()).some(x => x && (x.at === d || x.on === d))], note: ['묵상 적기', d => notes().some(n => n.d === d)], ex: ['운동', d => exAll().some(x => x.d === d)] };
+const rlog = d => (Store.get('rlog-' + d.slice(0, 7)).d || {})[d] || {};
+function routines(d) {
+  const off = Store.get('routine').off || {};
+  return [...Object.entries(AUTO).map(([id, [name, f]]) => ({ id, name, auto: 1, done: f(d) || !!rlog(d)[id] })), { id: 'pray', name: '기도', done: !!rlog(d).pray }, ...items('routine').map(r => ({ ...r, own: 1, done: !!rlog(d)[r.id] }))].filter(r => !off[r.id]);
+}
+const todos = () => items('todo').sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (b.imp === '높음') - (a.imp === '높음') || (a.due || '9').localeCompare(b.due || '9'));
+const late = x => !x.done && x.due && x.due < ymd();
+const dues = () => items('study').filter(x => (x.due || '') <= ymd());
+
+/* ---------- 조각 화면 ---------- */
+const card = (t, sub, body, go = '') => `<section class="card"><header><h2>${t} <small>${sub}</small></h2>${go}</header>${body}</section>`;
+const more = (r, l = '열기') => btn('go', l, 'link', `data-r="${r}"`);
+const none = t => `<p class="dim">${t}</p>`;
+const chk = (a, label, d, data) => `<button class="chk" aria-pressed="${!!d}" data-a="${a}" ${data}><span>${label}</span></button>`;
+const chapRow = ([b, c]) => `<div class="item">${chk('readChk', refName(b, c), readMap()[b + '-' + c], `data-b="${b}" data-c="${c}"`)}${btn('openCh', '읽기', 'link', `data-b="${b}" data-c="${c}"`)}</div>`;
+const todoRow = (x, ed) => `<div class="item">${chk('todoChk', `${esc(x.title)} ${x.imp === '높음' ? '<i class="tag warm">중요</i>' : ''} ${x.due ? `<small class="${late(x) ? 'danger' : ''}">${late(x) ? gap(x.due, ymd()) + '일 지남' : kd(x.due)}</small>` : ''}`, x.done, `data-id="${x.id}"`)}${ed ? acts('todo', x) : ''}</div>`;
+const evRow = (e, d, ed) => `<div class="item"><p class="grow"><b>${e.s ? esc(e.s) + (e.e ? '~' + esc(e.e) : '') : '하루 종일'}</b> ${esc(e.title)}${e.place ? ` <small>${esc(e.place)}</small>` : ''}${d ? `<br><small>${kd(d)}${e.rep !== '없음' ? ', ' + e.rep : ''}</small>` : ''}</p>${ed ? acts('event', e) : ''}</div>`;
+const rtRow = (r, d) => chk('rtChk', `${esc(r.name)}${r.auto ? ' <small>기록하면 자동 체크</small>' : ''}`, r.done, `data-id="${r.id}" data-d="${d}"`);
+const barP = p => `<div class="bar"><i style="width:${Math.min(100, p)}%"></i></div>`;
+const pct = (a, b) => (a / b * 100).toFixed(1).replace('.0', '');
+const noteRow = n => `<div class="item"><div class="grow stack" style="gap:4px"><small>${kd(n.d)}${n.ref ? ' · <b>' + esc(n.ref) + '</b>' : ''}</small><p>${esc(n.text)}</p></div><div>${n.b != null ? btn('openCh', '본문', 'link', `data-b="${n.b}" data-c="${n.c}"`) : ''}${btn('editNote', '고치기', 'link', `data-id="${n.id}"`)}${btn('delNote', '지우기', 'link danger', `data-id="${n.id}"`)}</div></div>`;
+const chart = l => l.length > 1 ? '<svg class="chart" role="img" aria-label="몸무게 변화"></svg>' : none('두 번 이상 적으면 변화 그래프가 나옵니다.');
+
+/* ---------- 오늘 ---------- */
+function vToday() {
+  const t = ymd(), R = rng(), D = days(R), rd = reading(), mm = memo(), rt = routines(t), td = todos(), ws = wts(), L = led(t.slice(0, 7));
+  const lt = td.filter(late), dn = rt.filter(r => r.done).length, w = ws.at(-1), prev = ws.at(-2), day = UI.scope === 'day';
+  const F = [];
+  if (on('read') && rd.list.length > rd.today.length) F.push(['오늘 읽기', refName(...rd.list[rd.today.length]), `${rd.list.length - rd.today.length}장 남았어요`, 'openCh', `data-b="${rd.list[rd.today.length][0]}" data-c="${rd.list[rd.today.length][1]}"`]);
+  if (on('mem') && mm.due.length) F.push(['복습할 날', `계시록 ${mm.due.length}절 복습`, '새 구절보다 먼저 하면 좋아요', 'goMem', '']);
+  else if (on('mem') && mm.next.length) F.push(['오늘 암송', `계시록 ${mm.next[0][0]}장 ${mm.next[0][1]}절`, `새 구절 ${mm.next.length}절`, 'goMem', '']);
+  if (on('todo')) lt.slice(0, 1).forEach(x => F.push([gap(x.due, t) + '일 지남', esc(x.title), lt.length > 1 ? `지난 할일 ${lt.length}건` : '할일', 'go', 'data-r="log-todo"']));
+  if (on('note') && F.length < 3 && !notes().some(n => n.d === t)) F.push(['묵상', '오늘의 묵상 적기', '느낀 점을 한 줄이라도', 'go', 'data-r="notes"']);
+  const C = {
+    read: () => card('성경 1독', `${rd.done.length} / 1,189장`, `<div class="shelf" aria-hidden="true">${BOOKS.map((x, b) => `<i style="--h:${rd.done.filter(y => y[0] === b).length / x[2] * 100}%"></i>`).join('')}</div>` + (day ? rd.list.map(chapRow).join('') || none('오늘 읽을 장을 모두 읽었어요.') : `<p>${D.length}일 동안 <b>${Object.values(readMap()).filter(d => d && inR(d, R)).length}장</b> 읽었어요.</p>`) + `<small>${kd(set().goal)}까지 하루 ${rd.quota}장</small>`, more('bible')),
+    mem: () => card('계시록 암송', `${mm.learned.length} / 404절`, barP(mm.learned.length / 4.04) + `<p>복습 <b>${mm.due.length}절</b>, 새 구절 <b>${mm.next.length}절</b></p>` + btn('goMem', mm.due.length + mm.next.length ? '암송 시작' : '더 외우기', 'btn')),
+    note: () => { const n = notes().filter(n => inR(n.d, R)); return card('묵상 기록', `${n.length}건`, n.slice(0, 2).map(x => `<div class="quote"><small>${esc(x.ref || kd(x.d))}</small><p>${esc(x.text.slice(0, 110))}${x.text.length > 110 ? '…' : ''}</p></div>`).join('') || none('읽다가 마음에 남은 구절을 눌러 적어 보세요.'), more('notes', '적기')); },
+    routine: () => day ? card('루틴', `${dn} / ${rt.length}`, `<div>${rt.map(r => rtRow(r, t)).join('')}</div>`, more('log-routine', '관리')) : card('루틴', '', rt.map(r => { const n = D.filter(d => d <= t && routines(d).find(y => y.id === r.id)?.done).length; return `<div><div class="row sp"><span>${esc(r.name)}</span><small>${n}일</small></div>${barP(n / D.length * 100)}</div>`; }).join('')),
+    event: () => { const l = D.flatMap(d => evs(d).map(e => [e, d])); return card('일정', `${l.length}건`, l.slice(0, 8).map(([e, d]) => evRow(e, day ? '' : d)).join('') || none('등록한 일정이 없습니다.'), more('log-event', '추가')); },
+    todo: () => { const l = td.filter(x => !x.done || x.done === t).filter(x => day || !x.due || x.due <= R[1]); return card('할일', `${l.filter(x => !x.done).length}건`, l.slice(0, 6).map(x => todoRow(x)).join('') || none('남은 할일이 없습니다.'), more('log-todo', '추가')); },
+    weight: () => card('몸무게', w ? kd(w.d) : '', (w ? `<p><span class="big">${w.kg}kg</span> ${prev ? `<small>지난 기록보다 ${(w.kg - prev.kg > 0 ? '+' : '') + (w.kg - prev.kg).toFixed(1)}kg</small>` : ''}</p>` + chart(ws) : '') + form('weight', 'h'), more('log-weight')),
+    exercise: () => { const l = exAll().filter(x => inR(x.d, R)); return card('운동', `${l.reduce((s, x) => s + (+x.min || 0), 0)}분`, l.slice(0, 4).map(x => `<div class="item"><p>${esc(x.name)} <small>${[x.min && x.min + '분', x.sets && x.sets + '세트'].filter(Boolean).join(', ')}</small></p></div>`).join('') || none(day ? '오늘 운동 기록이 없습니다.' : '이 기간의 운동 기록이 없습니다.'), more('log-exercise', '적기')); },
+    ledger: () => { const l = day || UI.scope === 'week' ? [...new Set(D.map(d => d.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)) : L; return card('가계부', { day: '오늘', week: '이번 주', month: '이번 달' }[UI.scope], `<p>지출 <span class="big">${won(sum(l, '지출'))}</span></p><p class="dim">수입 ${won(sum(l, '수입'))}${day ? `, 이번 달 지출 ${won(sum(L, '지출'))}` : ''}</p>`, more('log-ledger', '적기')); },
+    diary: () => { const x = items('dia-' + t.slice(0, 7)).find(x => x.d === t); return card('일기', kd(t), x ? `<p style="white-space:pre-wrap">${esc(x.text.slice(0, 160))}</p>` : none('아직 쓰지 않았어요.'), more('log-diary', '쓰기')); },
+    study: () => card('공부', `복습 ${dues().length}장`, none(items('study').length ? `카드 ${items('study').length}장 중 오늘 볼 카드 ${dues().length}장` : '외우고 싶은 내용을 카드로 만들어 보세요.'), more('log-study'))
+  };
+  const stats = [['read', '성경 1독', pct(rd.done.length, 1189) + '%', `오늘 ${rd.today.length} / ${rd.list.length}장`, 'bible'], ['mem', '계시록 암송', mm.learned.length + '절', `404절 중 ${pct(mm.learned.length, 404)}%`, 'memorize'], ['routine', '오늘 루틴', `${dn} / ${rt.length}`, '아래에서 체크', 'log-routine'], ['weight', '몸무게', w ? w.kg + 'kg' : '아직 없음', w ? kd(w.d) : '아래에서 입력', 'log-weight'], ['ledger', '이번 달 지출', won(sum(L, '지출')), `${L.length}건`, 'log-ledger']].filter(x => on(x[0])).slice(0, 4);
+  return `<div class="stack">${tip()}
+  ${day && F.length ? `<section class="first"><h2>먼저 챙길 것</h2><div>${F.slice(0, 3).map(f => `<button data-a="${f[3]}" ${f[4]}><i class="tag warm">${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></button>`).join('')}</div></section>` : ''}
+  <section class="stats">${stats.map(s => `<button data-a="go" data-r="${s[4]}"><span>${s[1]}</span><b>${s[2]}</b><small>${s[3]}</small></button>`).join('')}</section>
+  <div class="grid">${Object.keys(HOME).filter(on).map(k => C[k]()).join('')}</div></div>`;
+}
+
+/* ---------- 성경 ---------- */
+function vBible() {
+  const { b, c } = UI, m = readMap(), txt = cache[b], done = m[b + '-' + c];
+  if (!txt) { book(b).then(() => render()).catch(() => { $('#view').innerHTML = `<p class="pad">본문을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>${btn('retry', '다시 불러오기', 'btn')}`; }); return '<p class="pad">본문을 불러오는 중입니다.</p>'; }
+  const noted = new Set(notes().filter(n => n.b === b && n.c === c).flatMap(n => n.vs || []));
+  const s = UI.sel, rd = reading();
+  return `<div class="stack"><div class="row sp wrap"><h1>성경</h1><small>1독 ${rd.done.length} / 1,189장 (${pct(rd.done.length, 1189)}%)</small></div>
+  <form class="row" data-search><input id="q" type="search" placeholder="예: 계 3:20 또는 단어" aria-label="성경 찾기" value="${esc(UI.draft.q || '')}"><button class="btn">찾기</button></form>
+  ${UI.found ? `<section class="card"><header><h2>찾은 구절 <small>${UI.found.total}개</small></h2>${btn('closeFound', '닫기', 'link')}</header>${UI.found.list.map(([fb, fc, fv, t]) => `<button class="v word" data-a="openCh" data-b="${fb}" data-c="${fc}"><sup>${BOOKS[fb][1]} ${fc + 1}:${fv}</sup>${esc(t)}</button>`).join('') || none('찾는 말이 없습니다. 띄어쓰기를 바꿔 보세요.')}${UI.found.total > 100 ? '<small>앞에서부터 100개만 보여 드립니다.</small>' : ''}</section>` : ''}
+  <div class="row"><select id="selB" aria-label="책">${BOOKS.map((x, i) => `<option value="${i}" ${i === b ? 'selected' : ''}>${x[0]}</option>`).join('')}</select><select id="selC" aria-label="장">${Array.from({ length: BOOKS[b][2] }, (_, i) => `<option value="${i}" ${i === c ? 'selected' : ''}>${i + 1}${b === 18 ? '편' : '장'}${m[b + '-' + i] ? ' ✓' : ''}</option>`).join('')}</select></div>
+  <section class="card"><header><h2>${refName(b, c)}</h2><span class="row" style="gap:0">${btn('font', '가−', 'link', 'data-n="-1" aria-label="글자 작게"')}${btn('font', '가+', 'link', 'data-n="1" aria-label="글자 크게"')}${playing ? btn('stop', '멈춤', 'link') : btn('hear', '듣기', 'link')}</span></header>
+  <small>구절을 누르면 묵상을 적을 수 있습니다.</small>
+  <div class="word" style="font-size:${set().font}px">${txt[c].map((t, i) => isGap(t) ? `<p class="v dim"><sup>${i + 1}</sup><small>${gapText(t)}</small></p>` : `<button class="v ${s.includes(i + 1) ? 'sel' : ''} ${noted.has(i + 1) ? 'note' : ''}" data-a="pick" data-v="${i + 1}"><sup>${i + 1}</sup>${esc(t)}</button>`).join('')}</div>
+  ${btn('readChk', done ? `${kd(done)}에 읽음 (누르면 취소)` : '이 장 다 읽었어요', done ? 'btn2' : 'btn', `data-b="${b}" data-c="${c}"`)}
+  <div class="row sp">${btn('step', '이전 장', 'btn2', 'data-n="-1"')}${btn('step', '다음 장', 'btn2', 'data-n="1"')}</div></section>
+  ${s.length ? `<div class="sheet stack" style="gap:8px"><b>${refName(b, c, s.length > 1 ? s[0] + '~' + s.at(-1) : s[0])}</b><textarea id="nt" placeholder="느낀 점을 적어 주세요." aria-label="묵상">${esc(UI.draft.nt || '')}</textarea><div class="row">${btn('saveNote', '묵상 저장', 'btn grow')}${btn('unpick', '닫기')}</div></div>` : ''}</div>`;
+}
+async function search(q) {
+  q = q.trim(); if (!q) return;
+  const r = q.match(/^([가-힣]+)\s*(\d+)(?:\s*[:장편]\s*(\d+)?\s*절?)?$/);
+  if (r) { const b = BOOKS.findIndex(x => x[0] === r[1] || x[1] === r[1]); if (b > -1 && r[2] >= 1 && r[2] <= BOOKS[b][2]) { UI.found = null; return openCh(b, r[2] - 1, +r[3] || 0); } }
+  const list = []; let total = 0;
+  try {
+    for (let b = 0; b < 66; b += 8) { toast(`성경 전체에서 찾는 중 (${b} / 66권)`); await Promise.all(BOOKS.slice(b, b + 8).map((_, i) => book(b + i))); }
+  } catch (e) { return toast('본문을 불러오지 못했습니다. 다시 찾아 주세요.'); }
+  for (let b = 0; b < 66; b++) cache[b].forEach((ch, c) => ch.forEach((t, v) => { if (!isGap(t) && t.includes(q)) { total++; if (list.length < 100) list.push([b, c, v + 1, t]); } }));
+  UI.found = { total, list }; toast(`${total}개를 찾았습니다.`); render();
+}
+function openCh(b, c, v) {
+  stopTalk(); Object.assign(UI, { b, c, sel: [] });
+  book(b).then(() => { route('bible'); scrollTo(0, 0); if (v) { const e = document.querySelector(`.v[data-v="${v}"]`); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('now'); } } }).catch(() => toast('본문을 불러오지 못했습니다.'));
+}
+
+/* ---------- 암송 ---------- */
+const chosung = w => w[0] + '·'.repeat(Math.max(0, w.length - 1));
+function hidden(i, key) { let h = 7; for (const ch of key + '/' + i) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 10 < [3, 6, 10][UI.hide - 1]; }
+const cur = () => UI.q && UI.q.list[UI.q.i];
+function vMem() {
+  if (!cache[65]) { book(65).then(() => render()).catch(() => { $('#view').innerHTML = btn('retry', '본문 다시 불러오기', 'btn'); }); return '<p class="pad">계시록을 불러오는 중입니다.</p>'; }
+  const mm = memo(), m = mem(), x = cur();
+  if (x) {
+    const [c, v] = x, key = c + '-' + v, t = rvText(c, v), ws = t.split(/\s+/), old = m[key]?.l > 0, i = RV.findIndex(y => y[0] === c && y[1] === v), pv = i > 0 ? RV[i - 1] : null;
+    const st = ['듣기', '가리기', '첫 글자', '외우기'];
+    let body = '';
+    if (UI.stage === 1) body = `<p class="prac word">${esc(t)}</p><div class="row">${playing ? btn('stop', '멈춤', 'btn2 grow') : btn('hearV', '듣기', 'btn2 grow', 'data-n="1"') + btn('hearV', '5번 반복', 'btn2 grow', 'data-n="5"')}</div>`;
+    if (UI.stage === 2) body = `<div class="seg">${['조금', '많이', '전부'].map((l, n) => `<button data-a="hide" data-n="${n + 1}" aria-pressed="${UI.hide === n + 1}">${l}</button>`).join('')}</div><p class="prac word">${ws.map((w, n) => hidden(n, key) && !UI.open.has(n) ? `<button data-a="peek" data-n="${n}" aria-label="가린 단어 보기">${esc(w)}</button>` : esc(w)).join(' ')}</p><small>가린 단어를 누르면 보입니다.</small>`;
+    if (UI.stage === 3) body = `<p class="prac word">${ws.map((w, n) => UI.open.has(n) ? esc(w) : `<button data-a="peek" data-n="${n}" style="color:inherit">${esc(chosung(w))}</button>`).join(' ')}</p><small>첫 글자만 보고 소리 내어 외워 보세요. 막히면 단어를 누르세요.</small>`;
+    if (UI.stage === 4) body = UI.shown ? `<p class="prac word">${UI.shown === true ? esc(t) : UI.shown}</p>${UI.score != null ? `<p>본문과 <b>${UI.score}%</b> 같습니다.${UI.score < 100 ? ' 색칠한 글자가 빠졌거나 다릅니다.' : ''}</p>` : ''}<div class="row">${btn('grade', '더 연습할래요', 'btn2 grow', 'data-n="0"')}${btn('grade', '외웠어요', 'btn grow', 'data-n="1"')}</div>`
+      : `${pv ? `<div class="quote"><small>바로 앞 절</small><p class="word">${esc(rvText(...pv))}</p></div>` : ''}<textarea id="mt" placeholder="외운 대로 적거나, 소리 내어 외운 뒤 본문을 확인하세요." aria-label="외운 내용">${esc(UI.draft.mt || '')}</textarea>${btn('check', '본문 확인', 'btn')}`;
+    return `<div class="stack"><div class="row sp"><h1>${c}장 ${v}절</h1>${btn('quit', '그만하기')}</div><div class="row sp"><i class="tag ${old ? 'warm' : ''}">${old ? '복습' : '새 구절'}</i><small>${UI.q.i + 1} / ${UI.q.list.length}</small></div>${barP(UI.q.i / UI.q.list.length * 100)}
+    <div class="seg">${st.map((l, n) => `<button data-a="stage" data-n="${n + 1}" aria-pressed="${UI.stage === n + 1}">${l}</button>`).join('')}</div>
+    <section class="card">${body}${UI.stage < 4 ? btn('stage', '다음 단계', 'btn', `data-n="${UI.stage + 1}"`) : ''}</section></div>`;
+  }
+  const cc = UI.mc, daysLeft = Math.ceil(mm.fresh.length / set().per);
+  return `<div class="stack"><h1>계시록 암송</h1><section class="card"><p><span class="big">${mm.learned.length}절</span> <small>404절 중 ${pct(mm.learned.length, 404)}%</small></p>${barP(mm.learned.length / 4.04)}
+  <p>오늘 복습 <b>${mm.due.length}절</b>, 새 구절 <b>${mm.next.length}절</b></p>${mm.due.length + mm.next.length ? btn('goMem', '암송 시작', 'btn') : `<p class="dim">오늘 분량을 마쳤습니다.</p>${mm.fresh.length ? btn('extra', '새 구절 더 외우기', 'btn2') : ''}`}
+  ${mm.fresh.length ? `<small>하루 ${set().per}절이면 ${kd(add(ymd(), daysLeft))} 무렵 새 구절을 모두 익힙니다. 분량은 설정에서 바꿉니다.</small>` : ''}</section>
+  <section class="card"><h2>장별 진도</h2><div class="cells">${REV.map((n, i) => { const k = Array.from({ length: n }, (_, v) => m[(i + 1) + '-' + (v + 1)]?.l > 0).filter(Boolean).length; return `<button data-a="mc" data-n="${i + 1}" aria-pressed="${cc === i + 1}" class="${k === n ? 'done' : k ? 'part' : ''}" aria-label="${i + 1}장 ${n}절 중 ${k}절">${i + 1}장</button>`; }).join('')}</div>
+  ${cc ? `<div class="row sp"><h3>${cc}장</h3>${playing ? btn('stop', '멈춤') : btn('hearC', '이 장 듣기')}</div><small>구절을 누르면 바로 연습합니다.</small><div class="word">${cache[65][cc - 1].map((t, i) => `<button class="v" data-a="prac" data-v="${i + 1}"><sup>${i + 1}${m[cc + '-' + (i + 1)]?.l > 0 ? ' 외움' : ''}</sup>${esc(t)}</button>`).join('')}</div>` : ''}</section></div>`;
+}
+const fresh1 = () => { UI.stage = 1; UI.hide = 1; UI.shown = null; UI.score = null; UI.open = new Set(); delete UI.draft.mt; };
+function startMem(list) { stopTalk(); UI.q = { list, i: 0 }; fresh1(); if (mem()[list[0].join('-')]?.l > 0) UI.stage = 4; route('memorize'); scrollTo(0, 0); }
+function compare(t, a) { // 띄어쓰기와 문장부호를 빼고 글자 순서를 맞춰 본다
+  const cl = s => [...s].filter(c => /[가-힣0-9a-z]/i.test(c)), T = cl(t), A = cl(a), n = T.length, k = A.length;
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(k + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = k - 1; j >= 0; j--) L[i][j] = T[i] === A[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const ok = new Set(); for (let i = 0, j = 0; i < n && j < k;) if (T[i] === A[j]) { ok.add(i); i++; j++; } else L[i + 1][j] >= L[i][j + 1] ? i++ : j++;
+  let i = -1; const html = [...t].map(c => { if (!/[가-힣0-9a-z]/i.test(c)) return esc(c); i++; return ok.has(i) ? esc(c) : `<mark>${esc(c)}</mark>`; }).join('');
+  return [html, Math.floor(L[0][0] / Math.max(n, k, 1) * 100)];
+}
+
+/* ---------- 묵상, 기록, 설정 ---------- */
+function vNotes() {
+  const f = (UI.draft.nq || '').trim(), l = notes().filter(n => !f || (n.text + ' ' + (n.ref || '') + ' ' + n.d).includes(f)), e = UI.editNote && notes().find(n => n.id === UI.editNote);
+  return `<div class="stack"><h1>묵상 기록</h1><section class="card"><h2>${e ? '묵상 고치기' : '오늘의 묵상'}</h2>${e ? '' : `<label>말씀 구절 (적지 않아도 됩니다)<input id="nr" value="${esc(UI.draft.nr || '')}" placeholder="예: 요한계시록 1장 3절"></label>`}<textarea id="${e ? 'ne' : 'nn'}" aria-label="느낀 점" placeholder="느낀 점을 적어 주세요.">${esc(e ? UI.draft.ne ?? e.text : UI.draft.nn || '')}</textarea><div class="row">${btn(e ? 'saveEditNote' : 'saveFree', '저장', 'btn grow')}${e ? btn('cancelNote', '취소') : ''}</div></section>
+  <section class="card"><header><h2>지난 묵상 <small>${l.length}건</small></h2></header><input id="nq" type="search" placeholder="구절, 내용, 날짜로 찾기" aria-label="묵상 찾기" value="${esc(UI.draft.nq || '')}"><div id="nl">${l.slice(0, 200).map(noteRow).join('') || none(f ? '찾는 묵상이 없습니다.' : '아직 적은 묵상이 없습니다. 성경에서 구절을 눌러도 적을 수 있습니다.')}</div></section></div>`;
+}
+const monthNav = () => `<div class="row sp">${btn('month', '이전 달', 'btn2', 'data-n="-1"')}<b>${UI.month.replace('-', '년 ').replace(/ 0?(\d+)$/, ' $1월')}</b>${btn('month', '다음 달', 'btn2', 'data-n="1"')}</div>`;
+const LOG = {
+  weight: () => { const l = wts(); return form('weight') + chart(l) + l.slice().reverse().slice(0, 60).map(x => `<div class="item"><p class="grow"><b>${x.kg}kg</b> <small>${kd(x.d)}</small></p>${acts('weight', x)}</div>`).join(''); },
+  exercise: () => form('exercise') + (exAll().slice(0, 80).map(x => `<div class="item"><p class="grow"><b>${esc(x.name)}</b> ${[x.min && x.min + '분', x.sets && x.sets + '세트', esc(x.memo)].filter(Boolean).join(', ')}<br><small>${kd(x.d)}</small></p>${acts('exercise', x)}</div>`).join('') || none('첫 운동을 적어 보세요.')),
+  ledger: () => { const l = led(UI.month), out = sum(l, '지출'), by = CATS.map(c => [c, sum(l.filter(x => x.cat === c), '지출')]).filter(x => x[1]).sort((a, b) => b[1] - a[1]); return form('ledger') + monthNav() + `<p>지출 <span class="big">${won(out)}</span> <span class="dim">수입 ${won(sum(l, '수입'))}</span></p>` + by.map(([c, n]) => `<div><div class="row sp"><span>${c}</span><span>${won(n)}</span></div>${barP(n / out * 100)}</div>`).join('') + (l.map(x => `<div class="item"><p class="grow"><b class="${x.k === '수입' ? 'link' : ''}" style="padding:0">${x.k === '수입' ? '+' : ''}${won(x.amt)}</b> ${esc(x.memo || x.cat)}<br><small>${kd(x.d)} · ${esc(x.cat)}${x.pay ? ' · ' + esc(x.pay) : ''}</small></p>${acts('ledger', x)}</div>`).join('') || none('이 달의 내역이 없습니다.')); },
+  event: () => { const t = ymd(), l = Array.from({ length: 60 }, (_, i) => add(t, i)).flatMap(d => evs(d).map(e => [e, d])), seen = new Set(), u = l.filter(([e]) => !seen.has(e.id) && seen.add(e.id)), old = items('event').filter(e => !seen.has(e.id)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 30); return form('event') + '<h3>다가오는 일정</h3>' + (u.map(([e, d]) => evRow(e, d, 1)).join('') || none('60일 안에 일정이 없습니다.')) + (old.length ? '<h3>그 밖의 일정</h3>' + old.map(e => evRow(e, e.d, 1)).join('') : ''); },
+  todo: () => form('todo') + (todos().slice(0, 150).map(x => todoRow(x, 1)).join('') || none('할일을 추가해 보세요.')),
+  diary: () => form('diary') + monthNav() + (items('dia-' + UI.month).sort((a, b) => b.d.localeCompare(a.d)).map(x => `<div class="item"><div class="grow"><small>${kd(x.d)}</small><p>${esc(x.text)}</p></div><div>${acts('diary', x)}</div></div>`).join('') || none('이 달의 일기가 없습니다.')),
+  routine: () => { const t = ymd(), off = Store.get('routine').off || {}; return routines(t).map(r => `<div class="item">${rtRow(r, t)}${r.own ? acts('routine', r) : btn('rtOff', '숨기기', 'link', `data-id="${r.id}"`)}</div>`).join('') + Object.keys(off).filter(k => off[k]).map(k => `<div class="item"><span class="grow dim">${AUTO[k]?.[0] || '기도'}</span>${btn('rtOff', '다시 보이기', 'link', `data-id="${k}"`)}</div>`).join('') + form('routine'); },
+  study: () => { const d = dues(), x = d.find(y => y.id === UI.card) || d[0]; return (x ? `<div class="quote stack" style="gap:8px"><small>오늘 볼 카드 ${d.length}장</small><h3>${esc(x.q)}</h3>${UI.flip === x.id ? `<p style="white-space:pre-wrap">${esc(x.a)}</p><div class="row">${btn('stu', '아직', 'btn2 grow', `data-id="${x.id}" data-n="0"`)}${btn('stu', '알아요', 'btn grow', `data-id="${x.id}" data-n="1"`)}</div>` : btn('flip', '답 보기', 'btn', `data-id="${x.id}"`)}</div>` : none('오늘 볼 카드가 없습니다.')) + form('study') + items('study').map(y => `<div class="item"><p class="grow">${esc(y.q)}<br><small>다음 복습 ${kd(y.due)}</small></p>${acts('study', y)}</div>`).join(''); }
+};
+const vLog = () => `<div class="stack"><h1>기록</h1><div class="chips">${Object.entries(TOPICS).map(([k, l]) => `<button data-a="go" data-r="log-${k}" aria-pressed="${UI.topic === k}">${l}</button>`).join('')}</div><section class="card"><h2>${TOPICS[UI.topic]}</h2>${LOG[UI.topic]()}</section></div>`;
+function vSet() {
+  const s = set();
+  return `<div class="stack"><div class="row sp"><h1>관리</h1>${btn('go', '닫기', 'btn2', 'data-r="today"')}</div><div class="grid">
+  <section class="card"><h2>첫 화면에 보일 소주제</h2><small>체크를 풀어도 기록은 지워지지 않습니다.</small><div>${Object.entries(HOME).map(([k, l]) => chk('topic', l, on(k), `data-k="${k}"`)).join('')}</div></section>
+  <div class="stack"><section class="card"><h2>성경 1독</h2><label>마칠 날짜<input id="s-goal" type="date" data-set="goal" min="${ymd()}" value="${s.goal}"></label><label>읽는 순서<select id="s-order" data-set="order"><option value="ot" ${s.order === 'ot' ? 'selected' : ''}>구약부터</option><option value="nt" ${s.order === 'nt' ? 'selected' : ''}>신약부터</option></select></label><small>지금 분량은 하루 ${reading().quota}장입니다. 밀리면 남은 날에 맞춰 다시 나눕니다.</small>${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
+  <section class="card"><h2>암송과 듣기</h2><label>하루 새 구절<select id="s-per" data-set="per">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option value="${n}" ${n === s.per ? 'selected' : ''}>${n}절</option>`).join('')}</select></label><label>읽어 주는 빠르기<select id="s-rate" data-set="rate">${[[0.7, '느리게'], [0.9, '보통'], [1.1, '조금 빠르게'], [1.3, '빠르게']].map(([n, l]) => `<option value="${n}" ${n === s.rate ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
+  <section class="card"><h2>기록 내보내기</h2><small>모든 기록을 JSON으로 복사합니다. 백업하거나 Muse 같은 AI에 붙여 넣을 수 있습니다. 가계부와 일기도 들어 있으니 붙여 넣을 곳을 확인하세요.</small>${btn('copyAll', '전체 기록 복사', 'btn')}${btn('copyWeek', '최근 7일 요약 복사')}</section>
+  ${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>기록은 이 핸드폰에만 저장됩니다. 앱을 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label><label>복사한 기록 붙여 넣기<textarea id="s-paste" placeholder="전체 기록 복사로 얻은 내용"></textarea></label>${btn('paste', '붙여 넣은 기록 되살리기')}</section>` : ''}</div></div></div>`;
+}
+function weekText() {
+  const t = ymd(), R = [add(t, -6), t], rd = Object.values(readMap()).filter(d => d && inR(d, R)).length, mm = memo(), w = wts().filter(x => inR(x.d, R)), l = [...new Set(days(R).map(d => d.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)), ex = exAll().filter(x => inR(x.d, R));
+  return [`최근 7일 (${R[0]} ~ ${R[1]})`, `성경: ${rd}장 읽음, 전체 ${reading().done.length}/1189장`, `계시록 암송: ${mm.learned.length}/404절, 복습 대기 ${mm.due.length}절`, `묵상: ${notes().filter(n => inR(n.d, R)).map(n => (n.ref || n.d) + ' - ' + n.text).join(' / ') || '없음'}`, `몸무게: ${w.map(x => x.d + ' ' + x.kg + 'kg').join(', ') || '없음'}`, `운동: ${ex.map(x => x.d + ' ' + x.name + (x.min ? ' ' + x.min + '분' : '')).join(', ') || '없음'}`, `지출 ${won(sum(l, '지출'))}, 수입 ${won(sum(l, '수입'))}`, `남은 할일: ${todos().filter(x => !x.done).map(x => x.title).join(', ') || '없음'}`].join('\n');
+}
+const dump = () => JSON.stringify({ app: '나의 하루', version: 1, exported: ymd(), data: Store.all() }, null, 1);
+function restore(s) {
+  let j; try { j = JSON.parse(s); } catch (e) { return toast('백업 내용을 읽지 못했습니다. 전체를 붙여 넣었는지 확인해 주세요.'); }
+  const ob = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (!ob(j) || j.app !== '나의 하루' || !ob(j.data) || !Object.values(j.data).every(ob)) return toast('나의 하루 백업이 아닙니다.');
+  const n = Object.entries(j.data); n.forEach(([id, d]) => Store.patch(id, d));
+  delete UI.draft['s-paste']; render(); toast('기록을 되살렸습니다.');
+}
+async function saveFile() {
+  const name = '나의하루-백업-' + ymd() + '.json', f = new File([dump()], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    Store.patch('settings', { backup: ymd() }); toast('백업 파일을 만들었습니다.');
+  } catch (e) { if (e.name !== 'AbortError') toast('백업 파일을 만들지 못했습니다.'); }
+}
+const tip = () => window.PWA && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !UI.noTip ? `<section class="card"><h2>홈 화면에 앱으로 설치하기</h2><p>사파리 아래쪽 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고르세요. 기록은 설치한 앱에서 시작해야 그대로 이어집니다.</p>${btn('noTip', '닫기')}</section>` : '';
+async function copy(s) { try { await navigator.clipboard.writeText(s); toast('복사했습니다.'); } catch (e) { toast('복사하지 못했습니다. 다시 눌러 주세요.'); } }
+
+/* ---------- 틀 ---------- */
+function top() {
+  const h = new Date().getHours(), t = ymd(), st = Store.status(), hi = h < 5 ? '고요한 새벽이에요.' : h < 12 ? '좋은 아침이에요.' : h < 18 ? '좋은 오후예요.' : '좋은 저녁이에요.';
+  const rt = routines(t), left = rt.filter(r => !r.done).length;
+  const sync = st.note || (st.mode === 'loading' ? '저장된 기록을 불러오는 중입니다.' : '');
+  $('#top').innerHTML = (sync ? `<p id="sync">${esc(sync)}</p>` : '') + (UI.tab !== 'today' ? '' : `<div><div class="row sp"><div><p class="now">${toD(t).getFullYear()}년 ${kd(t)}</p><h1>${hi}</h1></div>${on('routine') ? `<p class="due">오늘 루틴<b>${left ? left + '개 남음' : '모두 완료'}</b></p>` : ''}</div>
+  <div class="row sp wrap" style="margin-top:14px"><div class="seg">${[['day', '금일'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="scope" data-k="${k}" aria-pressed="${UI.scope === k}" style="padding:0 16px">${l}</button>`).join('')}</div><div class="row">${btn('go', '+ 할일', 'btn', 'data-r="log-todo"')}${btn('go', '관리', 'pill', 'data-r="manage"')}</div></div></div>`);
+}
+const VIEW = { today: vToday, bible: vBible, memorize: vMem, notes: vNotes, log: vLog, manage: vSet };
+function render() {
+  const a = document.activeElement, id = a && a.id, ss = id && a.selectionStart;
+  top(); $('#view').innerHTML = VIEW[UI.tab]();
+  $('#nav').innerHTML = [['today', '오늘'], ['bible', '성경'], ['memorize', '암송'], ['notes', '묵상'], ['log', '기록']].map(([k, l]) => `<button data-a="go" data-r="${k === 'log' ? 'log-' + UI.topic : k}" ${UI.tab === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${l}</button>`).join('');
+  if (id) { const e = document.getElementById(id); if (e && e !== document.activeElement) { e.focus({ preventScroll: true }); try { e.setSelectionRange(ss, ss); } catch (x) {} } }
+  draw(); if (playing) mark(playing.list[playing.i]?.key);
+}
+function draw() {
+  const g = $('svg.chart'); if (!g) return;
+  const l = wts().slice(-30), W = g.clientWidth, H = 150, k = l.map(x => x.kg), lo = Math.min(...k) - .5, hi = Math.max(...k) + .5, x0 = toD(l[0].d), span = Math.max(1, toD(l.at(-1).d) - x0);
+  const P = l.map(x => [14 + (toD(x.d) - x0) / span * (W - 28), 26 + (hi - x.kg) / (hi - lo) * (H - 62)]);
+  g.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  g.innerHTML = `<polyline points="${P.map(p => p.join()).join(' ')}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/>${P.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--teal)"/>`).join('')}<text x="8" y="${H - 6}">${esc(l[0].d.slice(5).replace('-', '/'))} ${l[0].kg}kg</text><text x="${W - 8}" y="${H - 6}" text-anchor="end">${esc(l.at(-1).d.slice(5).replace('-', '/'))} ${l.at(-1).kg}kg</text>`;
+}
+let tm; function toast(s, undo) { const e = $('#toast'); e.innerHTML = `<span>${esc(s)}</span>${undo ? '<button data-a="undo">되돌리기</button>' : ''}`; UI.undo = undo; e.className = 'on'; clearTimeout(tm); tm = setTimeout(() => e.className = '', undo ? 7000 : 2600); }
+function route(r) { if (location.hash === '#' + r) return apply(); location.hash = r; }
+function apply() {
+  const r = location.hash.slice(1) || 'today', [a, b] = r.split('-'), was = UI.tab + UI.topic;
+  UI.tab = VIEW[a] ? a : 'today'; if (a === 'log' && TOPICS[b]) UI.topic = b;
+  if (was !== UI.tab + UI.topic) { UI.edit = null; stopTalk(); render(); scrollTo(0, 0); } else render();
+}
+const saveNote = n => Store.patch('note-' + uid(), { d: ymd(), ts: Date.now(), ...n });
+const A = {
+  go: d => route(d.r), retry: () => render(), scope: d => { UI.scope = d.k; render(); },
+  openCh: d => { UI.found = null; openCh(+d.b, +d.c); },
+  readChk: d => { const k = d.b + '-' + d.c, was = readMap()[k]; Store.patch(readDoc(), { c: { [k]: was ? null : ymd() } }); toast(was ? '읽음 표시를 지웠습니다.' : refName(+d.b, +d.c) + ' 읽음'); },
+  step: d => { const i = CH.findIndex(x => x[0] === UI.b && x[1] === UI.c) + +d.n; CH[i] ? openCh(...CH[i]) : toast('마지막입니다.'); },
+  pick: d => { const v = +d.v, s = UI.sel; UI.sel = s.includes(v) ? s.filter(x => x !== v) : [...s, v].sort((a, b) => a - b); render(); }, unpick: () => { UI.sel = []; render(); },
+  font: d => Store.patch('settings', { font: Math.max(15, Math.min(30, set().font + d.n * 2)) }),
+  hear: () => talk(cache[UI.b][UI.c].map((text, i) => ({ text, key: i + 1 })).filter(x => !isGap(x.text))), stop: () => { stopTalk(); render(); },
+  closeFound: () => { UI.found = null; render(); },
+  saveNote: () => { const t = $('#nt').value.trim(); if (!t) return toast('느낀 점을 적어 주세요.'); const s = UI.sel, n = { b: UI.b, c: UI.c, vs: s, ref: refName(UI.b, UI.c, s.length > 1 ? s.join(', ') : s[0]), text: t }; delete UI.draft.nt; UI.sel = []; saveNote(n); toast('묵상을 저장했습니다.'); },
+  saveFree: () => { const t = $('#nn').value.trim(), r = $('#nr').value.trim(); if (!t) return toast('느낀 점을 적어 주세요.'); delete UI.draft.nn; delete UI.draft.nr; saveNote({ ref: r, text: t }); toast('묵상을 저장했습니다.'); },
+  editNote: d => { UI.editNote = d.id; delete UI.draft.ne; render(); scrollTo(0, 0); }, cancelNote: () => { UI.editNote = null; render(); },
+  saveEditNote: () => { const t = $('#ne').value.trim(), id = UI.editNote; if (!t) return toast('느낀 점을 적어 주세요.'); UI.editNote = null; delete UI.draft.ne; Store.patch(id, { text: t }); toast('고쳤습니다.'); },
+  delNote: d => { Store.patch(d.id, { del: true }); toast('묵상을 지웠습니다.', () => Store.patch(d.id, { del: false })); },
+  goMem: () => { const m = memo(), l = [...m.due, ...m.next]; if (!l.length) return A.extra(); book(65).then(() => startMem(l)).catch(() => toast('본문을 불러오지 못했습니다.')); },
+  extra: () => { const l = memo().fresh.slice(0, set().per); if (l.length) book(65).then(() => startMem(l)).catch(() => toast('본문을 불러오지 못했습니다.')); else route('memorize'); },
+  quit: () => { stopTalk(); UI.q = null; render(); }, stage: d => { stopTalk(); UI.stage = +d.n; UI.open = new Set(); UI.shown = null; UI.score = null; render(); },
+  hide: d => { UI.hide = +d.n; UI.open = new Set(); render(); }, peek: d => { UI.open.add(+d.n); render(); },
+  hearV: d => { const [c, v] = cur(); talk(Array.from({ length: +d.n }, () => ({ text: rvText(c, v) }))); },
+  hearC: () => talk(cache[65][UI.mc - 1].map((text, i) => ({ text, key: i + 1 }))), mc: d => { stopTalk(); UI.mc = UI.mc === +d.n ? null : +d.n; render(); }, prac: d => startMem([[UI.mc, +d.v]]),
+  check: () => { const a = $('#mt').value.trim(), t = rvText(...cur()); if (a) [UI.shown, UI.score] = compare(t, a); else UI.shown = true; render(); },
+  grade: d => {
+    const [c, v] = cur(), k = c + '-' + v, t = ymd(), o = mem()[k], ok = +d.n, l = ok ? Math.min(7, (o?.l || 0) + 1) : Math.max(1, (o?.l || 1) - 2);
+    if (!ok && !(o?.l > 0)) { fresh1(); return render(); }
+    const early = ok && o?.l > 0 && o.due > t; // 복습 날 전에 연습한 것은 간격을 늘리지 않는다
+    fresh1(); UI.q.i++; if (UI.q.i >= UI.q.list.length) { UI.q = null; toast('오늘 암송을 마쳤습니다.'); } else if (mem()[cur().join('-')]?.l > 0) UI.stage = 4;
+    Store.patch('mem', { v: { [k]: early ? { at: t } : { l, due: add(t, STEP[l]), at: t, ...(o?.on ? {} : { on: t }) } } }); scrollTo(0, 0);
+  },
+  edit: d => { UI.edit = { k: d.k, x: find(d.k, d.id, d.d) }; render(); document.querySelector('[data-form]')?.scrollIntoView({ block: 'center' }); }, cancelEdit: () => { UI.edit = null; render(); },
+  del: d => { const x = find(d.k, d.id, d.d); if (!x) return; const { id, ...o } = x, doc = FORMS[d.k].doc(x); if (UI.edit?.x.id === id) UI.edit = null; Store.patch(doc, { i: { [id]: null } }); toast('지웠습니다.', () => Store.patch(doc, { i: { [id]: o } })); },
+  undo: () => { const u = UI.undo; $('#toast').className = ''; if (u) u(); },
+  todoChk: d => Store.patch('todo', { i: { [d.id]: { done: find('todo', d.id).done ? null : ymd() } } }),
+  rtChk: d => { const r = routines(d.d).find(x => x.id === d.id); if (r.auto && AUTO[r.id][1](d.d)) return toast('기록이 있어 자동으로 체크됐습니다.'); Store.patch('rlog-' + d.d.slice(0, 7), { d: { [d.d]: { [d.id]: r.done ? null : 1 } } }); },
+  rtOff: d => Store.patch('routine', { off: { [d.id]: (Store.get('routine').off || {})[d.id] ? null : 1 } }),
+  month: d => { const [y, m] = UI.month.split('-').map(Number); UI.month = ymd(new Date(y, m - 1 + +d.n, 1)).slice(0, 7); render(); },
+  flip: d => { UI.flip = d.id; render(); }, stu: d => { const x = find('study', d.id), l = +d.n ? Math.min(7, (x.l || 0) + 1) : 0; UI.flip = null; Store.patch('study', { i: { [d.id]: { l, due: add(ymd(), l ? STEP[l] : 1) } } }); },
+  topic: d => Store.patch('settings', { hide: { [d.k]: on(d.k) } }), round: () => Store.patch('settings', { round: (set().round || 1) + 1, goal: add(ymd(), 365) }),
+  copyAll: () => copy(dump()), copyWeek: () => copy(weekText()), saveFile, paste: () => restore($('#s-paste').value), noTip: () => { UI.noTip = true; render(); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('search' in f.dataset) search($('#q').value); else submit(f); });
+document.addEventListener('input', e => { const t = e.target; if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (t.id === 'nq') render(); });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'selB') openCh(+t.value, 0); else if (t.id === 'selC') openCh(UI.b, +t.value);
+  else if (t.id === 's-file') { if (t.files[0]) t.files[0].text().then(restore); }
+  else if (t.dataset.set) { const k = t.dataset.set; if (!t.value) return; if (k === 'goal' && t.value < ymd()) return toast('오늘 이후 날짜를 골라 주세요.'); Store.patch('settings', { [k]: k === 'per' || k === 'rate' ? +t.value : t.value }); toast('바꿨습니다.'); }
+});
+addEventListener('hashchange', apply);
+let day0 = ymd(); setInterval(() => { if (ymd() !== day0) { day0 = ymd(); soft(); } }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ymd() !== day0) { day0 = ymd(); soft(); } });
+const ro = new ResizeObserver(() => draw()); ro.observe($('#view'));
+let wait = false; // 글을 쓰는 동안에는 화면을 다시 그리지 않는다
+const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName || '');
+function soft() { if (typing()) wait = true; else render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (wait && !typing()) { wait = false; render(); } }, 250));
+function keep() { window.claude?.hot?.snapshot?.(() => ({ draft: UI.draft, b: UI.b, c: UI.c, sel: UI.sel })); }
+function boot(s) { if (s?.draft) { UI.draft = s.draft; UI.b = s.b ?? 65; UI.c = s.c ?? 0; UI.sel = s.sel || []; } apply(); keep(); Store.start(w => w === 'status' ? (typing() || top()) : w === 'remote' ? soft() : render()); }
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
+// 설치형 앱: 처음 켠 뒤 성경 66권을 미리 받아 인터넷 없이도 읽게 한다
+async function keepBible() {
+  try {
+    const c = await caches.open('myday-v1'), have = (await c.keys()).filter(r => r.url.includes('/data/')).length;
+    if (have < 66) for (const [n] of BOOKS) await fetch(PWA.data + encodeURIComponent(n) + '.json');
+  } catch (e) {}
+}
+if (window.PWA && navigator.serviceWorker) {
+  const mine = () => /\/day\/sw\.js$/.test(navigator.serviceWorker.controller?.scriptURL || '');
+  if (mine()) keepBible(); else navigator.serviceWorker.addEventListener('controllerchange', () => mine() && keepBible());
+}
+}
