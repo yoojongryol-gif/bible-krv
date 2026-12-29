@@ -86,12 +86,13 @@ function mark(key) { document.querySelectorAll('.v').forEach(e => e.classList.to
 
 /* ---------- 입력 양식: 소주제마다 칸만 정하면 저장, 고치기, 지우기가 따라온다 ---------- */
 const CATS = ['식비', '생활', '교통', '주거·통신', '의료', '교육', '경조사', '헌금', '여가', '급여', '기타'];
+const SHORT = ['sh', '달력에 보일 짧은 이름 (안 적어도 됩니다)', 'text', 'data-opt="1" maxlength="12" placeholder="예: 기체반"', 1];
 const FORMS = {
   weight: { doc: () => 'weight', id: x => x.d, f: [['d', '날짜', 'date'], ['kg', '몸무게(kg)', 'number', 'step="0.1" min="20" max="300" inputmode="decimal"']] },
   exercise: { doc: x => 'ex-' + x.d.slice(0, 4), f: [['d', '날짜', 'date'], ['name', '종목', 'text', 'placeholder="예: 스쿼트"'], ['min', '시간(분)', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['sets', '세트', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['memo', '메모', 'text', 'data-opt="1"', 1]] },
   ledger: { doc: x => 'led-' + x.d.slice(0, 7), f: [['d', '날짜', 'date'], ['k', '구분', ['지출', '수입']], ['amt', '금액(원)', 'number', 'min="1" inputmode="numeric"'], ['cat', '분류', CATS], ['pay', '카드·계좌', 'text', 'data-opt="1" placeholder="예: 현금"'], ['memo', '내용', 'text', 'data-opt="1"', 1]] },
-  event: { doc: () => 'event', f: [['title', '일정', 'text', '', 1], ['d', '날짜', 'date'], ['s', '시작', 'time', 'data-opt="1"'], ['e', '끝', 'time', 'data-opt="1"'], ['rep', '반복', ['없음', '매일', '매주', '매월', '매년']], ['place', '장소', 'text', 'data-opt="1"', 1]] },
-  todo: { doc: () => 'todo', f: [['title', '할일', 'text', '', 1], ['due', '기한', 'date', 'data-opt="1"'], ['imp', '중요도', ['보통', '높음']]] },
+  event: { doc: () => 'event', f: [['title', '일정', 'text', '', 1], ['d', '날짜', 'date'], ['s', '시작', 'time', 'data-opt="1"'], ['e', '끝', 'time', 'data-opt="1"'], ['rep', '반복', ['없음', '매일', '매주', '매월', '매년']], ['place', '장소', 'text', 'data-opt="1"', 1], SHORT] },
+  todo: { doc: () => 'todo', f: [['title', '할일', 'text', '', 1], ['due', '기한', 'date', 'data-opt="1"'], ['imp', '중요도', ['보통', '높음']], SHORT] },
   diary: { doc: x => 'dia-' + x.d.slice(0, 7), id: x => x.d, f: [['d', '날짜', 'date'], ['text', '오늘 하루', 'area', '', 1]] },
   dday: { doc: () => 'dday', f: [['title', '이름', 'text', 'placeholder="예: 시험, 결혼기념일"', 1], ['d', '날짜', 'date'], ['kind', '세는 방법', ['남은 날', '매년', '시작한 날부터']]] },
   routine: { doc: () => 'routine', f: [['name', '루틴 이름', 'text', 'placeholder="예: 독서"', 1]] },
@@ -253,8 +254,10 @@ const calText = { // 달력 칸과 주간 줄에 쓰는 짧은 요약
   weight: l => l[0].kg + 'kg', exercise: l => { const m = l.reduce((s, x) => s + (+x.min || 0), 0); return m ? m + '분' : l.length + '건'; },
   ledger: l => { const o = sum(l, '지출'), i = sum(l, '수입'); return o ? '-' + man(o) : '+' + man(i); }, event: l => l.length > 1 ? l.length + '건' : l[0].title, todo: l => l.filter(x => x.done).length + '/' + l.length, diary: l => l[0].text.split('\n')[0].slice(0, 12), dday: l => l.length > 1 ? l.length + '개' : l[0].title
 };
+const short = x => x.sh || x.title;
+const moText = (k, l) => k === 'event' || k === 'todo' || k === 'dday' ? l.map(x => [k, short(x), k === 'todo' && x.done]) : k === 'exercise' ? l.map(x => [k, x.name]) : [[k, k === 'diary' ? '일기' : calText[k](l)]]; // 월간 칸에 바로 보이는 글
 const wkText = { // 주간 세로 칸에 한 건씩 쓰는 글
-  weight: x => x.kg + 'kg', exercise: x => x.name + (x.min ? ` ${x.min}분` : ''), ledger: x => (x.k === '수입' ? '+' : '-') + man(x.amt), event: x => (x.s ? x.s + ' ' : '') + x.title, todo: x => x.title, diary: x => calText.diary([x]), dday: x => x.title
+  weight: x => x.kg + 'kg', exercise: x => x.name + (x.min ? ` ${x.min}분` : ''), ledger: x => (x.k === '수입' ? '+' : '-') + man(x.amt), event: x => (x.s ? x.s + ' ' : '') + short(x), todo: short, diary: x => calText.diary([x]), dday: x => x.title
 };
 const ddRow = x => `<div class="item"><p class="grow"><b>${x.txt}</b> ${esc(x.title)}<br><small>${kd(x.run ? x.d : x.on)}${x.kind === '매년' ? ', 매년' : x.run ? '부터' : ''}</small></p>${acts('dday', x)}</div>`;
 const calRow = {
@@ -283,7 +286,7 @@ function vCal() {
     const s = add(first, -toD(first).getDay()), n = Math.ceil((gap(s, last) + 1) / 7) * 7;
     body = `<section class="card cal"><div class="mon">${[...DOW].map((x, i) => `<b class="${i ? '' : 'sun'}">${x}</b>`).join('')}${Array.from({ length: n }, (_, i) => add(s, i)).map(x => {
       const C = calDay(x), has = on1.filter(k => C[k].length);
-      return `<button data-a="cd" data-d="${x}" class="${x.slice(0, 7) !== d.slice(0, 7) ? 'out' : ''} ${x === t ? 'now' : ''} ${red(x)}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><b>${+x.slice(8)}</b>${F ? (has.length ? `<small>${esc(calText[F](C[F]).replace('kg', ''))}</small>` : '') : `<span>${has.map(k => `${badge(k)}`).join('')}</span>`}</button>`;
+      return `<button data-a="cd" data-d="${x}" class="${x.slice(0, 7) !== d.slice(0, 7) ? 'out' : ''} ${x === t ? 'now' : ''} ${red(x)}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><b>${+x.slice(8)}</b>${(l => l.slice(0, l.length > 4 ? 3 : 4).map(([k, s, dn]) => `<i class="tt ${k} ${dn ? 'dn' : ''}">${esc(s)}</i>`).join('') + (l.length > 4 ? `<small>+${l.length - 3}</small>` : ''))(has.flatMap(k => moText(k, C[k])))}</button>`;
     }).join('')}</div>${(l => l.length ? `<p class="hol">${l.map(([x, n]) => `<span><b>${+x.slice(8)}일</b> ${n}</span>`).join('')}</p>` : '')(Object.entries(hols(y)).filter(([x]) => inR(x, R)))}</section>`;
   }
   if (v === 'week') body = `<section class="card wkc">${days(R).map(x => { // 하루가 세로 한 칸, 기록은 그 아래로 쌓는다
