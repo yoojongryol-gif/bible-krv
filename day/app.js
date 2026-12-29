@@ -40,13 +40,14 @@ const refName = (b, c, v) => `${BOOKS[b][0]} ${c + 1}${b === 18 ? '편' : '장'}
 const CH = BOOKS.flatMap((x, b) => Array.from({ length: x[2] }, (_, c) => [b, c]));
 const readDoc = () => 'read-' + (set().round || 1);
 const readMap = () => Store.get(readDoc()).c || {};
+const startAt = () => { const s = set(); return [s.rb ?? (s.order === 'nt' ? 39 : 0), s.rc || 0]; }; // 예전 설정(신약부터)도 이어받는다
 function reading() {
   const s = set(), t = ymd(), m = readMap();
-  const seq = s.order === 'nt' ? [...CH.filter(x => x[0] > 38), ...CH.filter(x => x[0] < 39)] : CH;
+  const [sb, sc] = startAt(), at = CH.findIndex(x => x[0] === sb && x[1] === sc), seq = [...CH.slice(at), ...CH.slice(0, at)]; // 정한 곳부터 끝까지, 그다음 처음부터
   const done = seq.filter(([b, c]) => m[b + '-' + c]), today = done.filter(([b, c]) => m[b + '-' + c] === t);
   const left = seq.filter(([b, c]) => !m[b + '-' + c]);
-  const days = Math.max(1, gap(t, s.goal) + 1), quota = Math.ceil((left.length + today.length) / days);
-  return { done, today, left, quota, list: [...today, ...left.slice(0, Math.max(0, quota - today.length))], days };
+  const days = Math.max(1, gap(t, s.goal) + 1), quota = +s.rq || Math.ceil((left.length + today.length) / days);
+  return { done, today, left, quota, list: [...today, ...left.slice(0, Math.max(0, quota - today.length))], days, end: s.rq ? add(t, Math.max(0, Math.ceil((left.length + today.length) / quota) - 1)) : s.goal };
 }
 /* ---------- 암송 ---------- */
 const RV = REV.flatMap((n, c) => Array.from({ length: n }, (_, v) => [c + 1, v + 1]));
@@ -196,7 +197,7 @@ function vToday() {
   if (on('todo')) lt.slice(0, 1).forEach(x => F.push([gap(x.due, t) + '일 지남', esc(x.title), lt.length > 1 ? `지난 할일 ${lt.length}건` : '할일', 'go', 'data-r="log-todo"']));
   if (on('note') && F.length < 3 && !notes().some(n => n.d === t)) F.push(['묵상', '오늘의 묵상 적기', '느낀 점을 한 줄이라도', 'go', 'data-r="notes"']);
   const C = {
-    read: () => card('성경 1독', `${rd.done.length} / 1,189장`, `<div class="shelf" aria-hidden="true">${BOOKS.map((x, b) => `<i style="--h:${rd.done.filter(y => y[0] === b).length / x[2] * 100}%"></i>`).join('')}</div>` + (day ? rd.list.map(chapRow).join('') || none('오늘 읽을 장을 모두 읽었어요.') : `<p>${D.length}일 동안 <b>${Object.values(readMap()).filter(d => d && inR(d, R)).length}장</b> 읽었어요.</p>`) + `<small>${kd(set().goal)}까지 하루 ${rd.quota}장</small>`, more('bible')),
+    read: () => card('성경 1독', `${rd.done.length} / 1,189장`, `<div class="shelf" aria-hidden="true">${BOOKS.map((x, b) => `<i style="--h:${rd.done.filter(y => y[0] === b).length / x[2] * 100}%"></i>`).join('')}</div>` + (day ? rd.list.map(chapRow).join('') || none('오늘 읽을 장을 모두 읽었어요.') : `<p>${D.length}일 동안 <b>${Object.values(readMap()).filter(d => d && inR(d, R)).length}장</b> 읽었어요.</p>`) + `<div class="row sp"><small>하루 ${rd.quota}장, ${kd(rd.end)}까지</small>${btn('goPlan', '정하기', 'link')}</div>`, more('bible')),
     mem: () => card('계시록 암송', `${mm.learned.length} / 404절`, barP(mm.learned.length / 4.04) + `<p>복습 <b>${mm.due.length}절</b>, 새 구절 <b>${mm.next.length}절</b></p>` + btn('goMem', mm.due.length + mm.next.length ? '암송 시작' : '더 외우기', 'btn')),
     note: () => { const n = notes().filter(n => inR(n.d, R)); return card('묵상 기록', `${n.length}건`, n.slice(0, 2).map(x => `<div class="quote"><small>${esc(x.ref || kd(x.d))}</small><p>${esc(x.text.slice(0, 110))}${x.text.length > 110 ? '…' : ''}</p></div>`).join('') || none('읽다가 마음에 남은 구절을 눌러 적어 보세요.'), more('notes', '적기')); },
     routine: () => day ? card('루틴', `${dn} / ${rt.length}`, `<div>${rt.map(r => rtRow(r, t)).join('')}</div>`, more('log-routine', '관리')) : card('루틴', '', rt.map(r => { const n = D.filter(d => d <= t && routines(d).find(y => y.id === r.id)?.done).length; return `<div><div class="row sp"><span>${esc(r.name)}</span><small>${n}일</small></div>${barP(n / D.length * 100)}</div>`; }).join('')),
@@ -347,19 +348,31 @@ function vStat() {
 
 /* ---------- 성경 ---------- */
 const sub = k => `<div class="seg">${[['bible', '읽기'], ['memorize', '암송'], ['notes', '묵상']].map(([r, l]) => `<button data-a="go" data-r="${r}" aria-pressed="${k === r}">${l}</button>`).join('')}</div>`;
+const span1 = l => { // [[책, 장]] → '창세기 1~4장'
+  const o = []; l.forEach(([b, c]) => { const x = o.at(-1); if (x && x[0] === b && x[2] === c - 1) x[2] = c; else o.push([b, c, c]); });
+  return o.map(([b, f, e]) => f === e ? refName(b, f) : `${BOOKS[b][0]} ${f + 1}~${e + 1}${b === 18 ? '편' : '장'}`).join(', ');
+};
+function planForm() {
+  const s = set(), rd = reading(), [sb, sc] = startAt();
+  return `<div class="form"><label>시작할 책<select data-set="rb" id="s-rb">${BOOKS.map((x, i) => `<option value="${i}" ${i === sb ? 'selected' : ''}>${x[0]}</option>`).join('')}</select></label><label>시작할 장<select data-set="rc" id="s-rc">${Array.from({ length: BOOKS[sb][2] }, (_, i) => `<option value="${i}" ${i === sc ? 'selected' : ''}>${i + 1}${sb === 18 ? '편' : '장'}</option>`).join('')}</select></label>
+  <label class="full">하루에 읽을 분량<select data-set="rq" id="s-rq"><option value="0">마칠 날짜에 맞춰 자동으로</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20].map(n => `<option value="${n}" ${n === +s.rq ? 'selected' : ''}>${n}장씩</option>`).join('')}</select></label>
+  ${+s.rq ? '' : `<label class="full">마칠 날짜<input id="s-goal" type="date" data-set="goal" min="${ymd()}" value="${s.goal}"></label>`}</div>
+  <small>${rd.left.length ? `하루 ${rd.quota}장씩 읽으면 ${kd(rd.end)}에 1독을 마칩니다. ` : ''}정한 곳부터 성경 끝까지 읽고, 이어서 창세기부터 읽습니다. 이미 읽은 장은 건너뜁니다.</small>`;
+}
 function vBible() {
   const { b, c } = UI, m = readMap(), txt = cache[b], done = m[b + '-' + c];
   if (!txt) { book(b).then(() => render()).catch(() => { $('#view').innerHTML = `<p class="pad">본문을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>${btn('retry', '다시 불러오기', 'btn')}`; }); return '<p class="pad">본문을 불러오는 중입니다.</p>'; }
   const noted = new Set(notes().filter(n => n.b === b && n.c === c).flatMap(n => n.vs || []));
   const s = UI.sel, rd = reading();
   return `<div class="stack"><div class="row sp wrap"><h1>성경</h1><small>1독 ${rd.done.length} / 1,189장 (${pct(rd.done.length, 1189)}%)</small></div>${sub('bible')}
+  <section class="card"><header><h2>오늘 읽을 곳 <small>${rd.today.length} / ${rd.list.length}장</small></h2>${btn('plan', UI.plan ? '접기' : '정하기', 'link')}</header><p>${span1(rd.list) || '모두 읽었습니다.'}</p>${UI.plan ? planForm() : (n => n && !(n[0] === b && n[1] === c) ? btn('openCh', refName(...n) + ' 읽기', 'btn', `data-b="${n[0]}" data-c="${n[1]}"`) : '')(rd.list[rd.today.length])}</section>
   <form class="row" data-search><input id="q" type="search" placeholder="예: 계 3:20 또는 단어" aria-label="성경 찾기" value="${esc(UI.draft.q || '')}"><button class="btn">찾기</button></form>
   ${UI.found ? `<section class="card"><header><h2>찾은 구절 <small>${UI.found.total}개</small></h2>${btn('closeFound', '닫기', 'link')}</header>${UI.found.list.map(([fb, fc, fv, t]) => `<button class="v word" data-a="openCh" data-b="${fb}" data-c="${fc}"><sup>${BOOKS[fb][1]} ${fc + 1}:${fv}</sup>${esc(t)}</button>`).join('') || none('찾는 말이 없습니다. 띄어쓰기를 바꿔 보세요.')}${UI.found.total > 100 ? '<small>앞에서부터 100개만 보여 드립니다.</small>' : ''}</section>` : ''}
   <div class="row"><select id="selB" aria-label="책">${BOOKS.map((x, i) => `<option value="${i}" ${i === b ? 'selected' : ''}>${x[0]}</option>`).join('')}</select><select id="selC" aria-label="장">${Array.from({ length: BOOKS[b][2] }, (_, i) => `<option value="${i}" ${i === c ? 'selected' : ''}>${i + 1}${b === 18 ? '편' : '장'}${m[b + '-' + i] ? ' ✓' : ''}</option>`).join('')}</select></div>
   <section class="card"><header><h2>${refName(b, c)}</h2><span class="row" style="gap:0">${btn('font', '가−', 'link', 'data-n="-1" aria-label="글자 작게"')}${btn('font', '가+', 'link', 'data-n="1" aria-label="글자 크게"')}${playing ? btn('stop', '멈춤', 'link') : btn('hear', '듣기', 'link')}</span></header>
   <small>구절을 누르면 묵상을 적을 수 있습니다.</small>
   <div class="word" style="font-size:${set().font}px">${txt[c].map((t, i) => isGap(t) ? `<p class="v dim"><sup>${i + 1}</sup><small>${gapText(t)}</small></p>` : `<button class="v ${s.includes(i + 1) ? 'sel' : ''} ${noted.has(i + 1) ? 'note' : ''}" data-a="pick" data-v="${i + 1}"><sup>${i + 1}</sup>${esc(t)}</button>`).join('')}</div>
-  ${btn('readChk', done ? `${kd(done)}에 읽음 (누르면 취소)` : '이 장 다 읽었어요', done ? 'btn2' : 'btn', `data-b="${b}" data-c="${c}"`)}
+  ${btn('readChk', done ? `${kd(done)}에 읽음 (누르면 취소)` : '이 장 다 읽었어요', done ? 'btn2' : 'btn', `data-b="${b}" data-c="${c}"`)}${startAt().join() === b + ',' + c ? '' : btn('from', '이 장부터 읽기로 정하기')}
   <div class="row sp">${btn('step', '이전 장', 'btn2', 'data-n="-1"')}${btn('step', '다음 장', 'btn2', 'data-n="1"')}</div></section>
   ${s.length ? `<div class="sheet stack" style="gap:8px"><b>${refName(b, c, s.length > 1 ? s[0] + '~' + s.at(-1) : s[0])}</b><textarea id="nt" placeholder="느낀 점을 적어 주세요." aria-label="묵상">${esc(UI.draft.nt || '')}</textarea><div class="row">${btn('saveNote', '묵상 저장', 'btn grow')}${btn('unpick', '닫기')}</div></div>` : ''}</div>`;
 }
@@ -444,7 +457,7 @@ function vSet() {
   <section class="card"><h2>글자 크기</h2><div class="sizes">${SIZES.map(([n, l]) => `<button data-a="fs" data-n="${n}" aria-pressed="${s.fs === n}"><b style="--z:${Math.round(17 * n)}px">가</b><span>${l}</span></button>`).join('')}</div><small>누르면 바로 바뀝니다. 성경 본문은 성경 화면의 가+, 가−로 따로 조절합니다.</small></section>
   <div class="grid">
   <section class="card"><h2>첫 화면에 보일 소주제</h2><small>체크를 풀어도 기록은 지워지지 않습니다.</small>${Object.entries(GROUP).map(([g, ks]) => `<h3>${g}</h3><div>${ks.map(k => chk('topic', HOME[k], on(k), `data-k="${k}"`)).join('')}</div>`).join('')}</section>
-  <div class="stack"><section class="card"><h2>성경 1독</h2><label>마칠 날짜<input id="s-goal" type="date" data-set="goal" min="${ymd()}" value="${s.goal}"></label><label>읽는 순서<select id="s-order" data-set="order"><option value="ot" ${s.order === 'ot' ? 'selected' : ''}>구약부터</option><option value="nt" ${s.order === 'nt' ? 'selected' : ''}>신약부터</option></select></label><small>지금 분량은 하루 ${reading().quota}장입니다. 밀리면 남은 날에 맞춰 다시 나눕니다.</small>${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
+  <div class="stack"><section class="card"><h2>성경 1독</h2>${planForm()}${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
   <section class="card"><h2>암송과 듣기</h2><label>하루 새 구절<select id="s-per" data-set="per">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option value="${n}" ${n === s.per ? 'selected' : ''}>${n}절</option>`).join('')}</select></label><label>읽어 주는 빠르기<select id="s-rate" data-set="rate">${[[0.7, '느리게'], [0.9, '보통'], [1.1, '조금 빠르게'], [1.3, '빠르게']].map(([n, l]) => `<option value="${n}" ${n === s.rate ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
   <section class="card"><h2>기록 내보내기</h2><small>모든 기록을 JSON으로 복사합니다. 백업하거나 Muse 같은 AI에 붙여 넣을 수 있습니다. 가계부와 일기도 들어 있으니 붙여 넣을 곳을 확인하세요.</small>${btn('copyAll', '전체 기록 복사', 'btn')}${btn('copyWeek', '최근 7일 요약 복사')}</section>
   ${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>기록은 이 핸드폰에만 저장됩니다. 앱을 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label><label>복사한 기록 붙여 넣기<textarea id="s-paste" placeholder="전체 기록 복사로 얻은 내용"></textarea></label>${btn('paste', '붙여 넣은 기록 되살리기')}</section>` : ''}</div></div></div>`;
@@ -553,6 +566,8 @@ const A = {
   rtOff: d => Store.patch('routine', { off: { [d.id]: (Store.get('routine').off || {})[d.id] ? null : 1 } }),
   month: d => { const [y, m] = UI.month.split('-').map(Number); UI.month = ymd(new Date(y, m - 1 + +d.n, 1)).slice(0, 7); render(); },
   flip: d => { UI.flip = d.id; render(); }, stu: d => { const x = find('study', d.id), l = +d.n ? Math.min(7, (x.l || 0) + 1) : 0; UI.flip = null; Store.patch('study', { i: { [d.id]: { l, due: add(ymd(), l ? STEP[l] : 1) } } }); },
+  plan: () => { UI.plan = !UI.plan; render(); }, goPlan: () => { UI.plan = true; route('bible'); },
+  from: () => { Store.patch('settings', { rb: UI.b, rc: UI.c }); toast(`${refName(UI.b, UI.c)}부터 읽습니다.`); },
   topic: d => Store.patch('settings', { hide: { [d.k]: on(d.k) } }), round: () => Store.patch('settings', { round: (set().round || 1) + 1, goal: add(ymd(), 365) }),
   copyAll: () => copy(dump()), copyWeek: () => copy(weekText()), saveFile, paste: () => restore($('#s-paste').value), noTip: () => { UI.noTip = true; render(); }
 };
@@ -567,7 +582,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'selB') openCh(+t.value, 0); else if (t.id === 'selC') openCh(UI.b, +t.value);
   else if (t.id === 's-file') { if (t.files[0]) t.files[0].text().then(restore); }
-  else if (t.dataset.set) { const k = t.dataset.set; if (!t.value) return; if (k === 'goal' && t.value < ymd()) return toast('오늘 이후 날짜를 골라 주세요.'); Store.patch('settings', { [k]: k === 'per' || k === 'rate' ? +t.value : t.value }); toast('바꿨습니다.'); }
+  else if (t.dataset.set) { const k = t.dataset.set; if (!t.value) return; if (k === 'goal' && t.value < ymd()) return toast('오늘 이후 날짜를 골라 주세요.'); Store.patch('settings', { [k]: k === 'goal' ? t.value : +t.value, ...(k === 'rb' ? { rc: 0 } : k === 'rc' ? { rb: startAt()[0] } : {}) }); toast('바꿨습니다.'); }
 });
 addEventListener('hashchange', apply);
 let day0 = ymd(); setInterval(() => { if (ymd() !== day0) { day0 = ymd(); soft(); } }, 60000);
