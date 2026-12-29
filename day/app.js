@@ -137,7 +137,7 @@ function submit(fm) {
   if (k === 'diary' && !ed) { const old = items(F.doc(x)).find(y => y.id === id); if (old) x.text = old.text + '\n' + x.text; }
   if (ed && (F.doc(ed) !== F.doc(x) || ed.id !== id)) Store.patch(F.doc(ed), { i: { [ed.id]: null } });
   if (k === 'study' && !ed) { x.l = 0; x.due = ymd(); }
-  Store.patch(F.doc(x), { i: { [id]: x } });
+  Store.patch(F.doc(x), { i: { [id]: x, ...(k === 'exercise' && id !== 'ck-' + x.d && items(F.doc(x)).some(y => y.id === 'ck-' + x.d) ? { ['ck-' + x.d]: null } : {}) } });
   if (x.d && k === 'ledger') UI.month = x.d.slice(0, 7);
   toast(cp ? '추가했습니다. 날짜를 바꿔 또 추가할 수 있습니다.' : '저장했습니다.');
 }
@@ -185,7 +185,7 @@ const rtRow = (r, d) => chk('rtChk', `${esc(r.name)}${r.auto ? ' <small>기록�
 const barP = p => `<div class="bar"><i style="width:${Math.min(100, p)}%"></i></div>`;
 const pct = (a, b) => (a / b * 100).toFixed(1).replace('.0', '');
 const noteRow = n => `<div class="item"><div class="grow stack" style="gap:4px"><small>${kd(n.d)}${n.ref ? ' · <b>' + esc(n.ref) + '</b>' : ''}</small><p>${esc(n.text)}</p></div><div>${n.b != null ? btn('openCh', '본문', 'link', `data-b="${n.b}" data-c="${n.c}"`) : ''}${btn('editNote', '고치기', 'link', `data-id="${n.id}"`)}${btn('delNote', '지우기', 'link danger', `data-id="${n.id}"`)}</div></div>`;
-const chart = (l, R) => l.length > 1 ? `<svg class="chart" ${R ? `data-a0="${R[0]}" data-b0="${R[1]}"` : ''} role="img" aria-label="몸무게 변화: ${kd(l[0].d)} ${l[0].kg}kg에서 ${kd(l.at(-1).d)} ${l.at(-1).kg}kg"></svg>` : none('두 번 이상 적으면 변화 그래프가 나옵니다.');
+const chart = (l, R) => l.length ? `<svg class="chart" ${R ? `data-a0="${R[0]}" data-b0="${R[1]}"` : ''} role="img" aria-label="몸무게 그래프: ${kd(l[0].d)} ${l[0].kg}kg${l.length > 1 ? `에서 ${kd(l.at(-1).d)} ${l.at(-1).kg}kg` : ''}"></svg>` : none('몸무게를 적으면 점으로 찍어 보여 드립니다.');
 
 /* ---------- 오늘 ---------- */
 function vToday() {
@@ -204,8 +204,8 @@ function vToday() {
     routine: () => day ? card('루틴', `${dn} / ${rt.length}`, `<div>${rt.map(r => rtRow(r, t)).join('')}</div>`, more('log-routine', '관리')) : card('루틴', '', rt.map(r => { const n = D.filter(d => d <= t && routines(d).find(y => y.id === r.id)?.done).length; return `<div><div class="row sp"><span>${esc(r.name)}</span><small>${n}일</small></div>${barP(n / D.length * 100)}</div>`; }).join('')),
     event: () => { const l = D.flatMap(d => evs(d).map(e => [e, d])); return card('일정', `${l.length}건`, l.slice(0, 8).map(([e, d]) => evRow(e, day ? '' : d)).join('') || none('등록한 일정이 없습니다.'), btn('calAdd', '추가', 'link', 'data-k="event"')); },
     todo: () => { const l = td.filter(x => !x.done || x.done === t).filter(x => day || !x.due || x.due <= R[1]); return card('할일', `${l.filter(x => !x.done).length}건`, l.slice(0, 6).map(x => todoRow(x)).join('') || none('남은 할일이 없습니다.'), btn('calAdd', '추가', 'link', 'data-k="todo"')); },
-    weight: () => card('몸무게', w ? kd(w.d) : '', (w ? `<p><span class="big">${w.kg}kg</span> ${prev ? `<small>지난 기록보다 ${(w.kg - prev.kg > 0 ? '+' : '') + (w.kg - prev.kg).toFixed(1)}kg</small>` : ''}</p>` + chart(ws) : '') + form('weight', 'h'), btn('calTopic', '달력', 'link', 'data-k="weight"')),
-    exercise: () => { const l = exAll().filter(x => inR(x.d, R)); return card('운동', `${l.reduce((s, x) => s + (+x.min || 0), 0)}분`, l.slice(0, 4).map(x => `<div class="item"><p>${esc(x.name)} <small>${[x.min && x.min + '분', x.sets && x.sets + '세트'].filter(Boolean).join(', ')}</small></p></div>`).join('') || none(day ? '오늘 운동 기록이 없습니다.' : '이 기간의 운동 기록이 없습니다.'), btn('calAdd', '적기', 'link', 'data-k="exercise"')); },
+    weight: () => card('몸무게', w ? kd(w.d) : '', (w ? `<p><span class="big">${w.kg}kg</span> ${prev ? `<small>지난 기록보다 ${(w.kg - prev.kg > 0 ? '+' : '') + (w.kg - prev.kg).toFixed(1)}kg</small>` : ''}</p>` + chart(ws) : '') + form('weight', 'h'), more('health')),
+    exercise: () => { const l = exAll().filter(x => inR(x.d, R) && !isCk(x)); return card('운동', `${+t.slice(5, 7)}월 ${exOn(monR(t))}일`, (day ? exRow(t) : `<p>${D.length}일 동안 <b>${exOn(R)}일</b> 운동했어요.</p>`) + l.slice(0, 4).map(x => `<div class="item"><p>${esc(x.name)} <small>${[x.min && x.min + '분', x.sets && x.sets + '세트'].filter(Boolean).join(', ')}</small></p></div>`).join(''), more('health')); },
     diary: () => { const x = items('dia-' + t.slice(0, 7)).find(x => x.d === t); return card('일기', kd(t), x ? `<p style="white-space:pre-wrap">${esc(x.text.slice(0, 160))}</p>` : none('아직 쓰지 않았어요.'), more('log-diary', '쓰기')); },
     study: () => card('공부', `복습 ${dues().length}장`, none(items('study').length ? `카드 ${items('study').length}장 중 오늘 볼 카드 ${dues().length}장` : '외우고 싶은 내용을 카드로 만들어 보세요.'), more('log-study'))
   };
@@ -243,21 +243,25 @@ const red = d => !toD(d).getDay() || hol(d) ? 'sun' : '';
 const CALS = { cal: ['ledger', 'event', 'todo', 'diary', 'dday'], health: ['exercise', 'weight'] }; // 다이어리와 건강이 같은 달력 화면을 쓴다
 const home = k => CALS.health.includes(k) ? 'health' : 'cal'; // 소분류가 들어 있는 대분류
 const CAL = () => CALS[UI.tab] || CALS.cal;
-const shown = k => cf() ? cf() === k : k !== 'ledger'; // 전체 보기에는 가계부를 넣지 않는다
-const cf = () => CAL().includes(UI.cf) ? UI.cf : '';
+const shown = k => cf() ? cf() === k : k !== 'ledger' && k !== 'weight'; // 전체 보기에는 가계부를, 건강 달력에는 몸무게를 넣지 않는다
+const cf = () => UI.tab === 'health' ? '' : CAL().includes(UI.cf) ? UI.cf : '';
 const badge = k => `<i class="bd ${k}" aria-hidden="true">${{ read: '성', weight: '몸', exercise: '운', ledger: '가', event: '일', todo: '할', diary: '기', dday: 'D', routine: '루' }[k]}</i>`;
 const man = n => n >= 1e4 ? +(n / 1e4).toFixed(n < 1e6 ? 1 : 0) + '만' : n >= 1e3 ? +(n / 1e3).toFixed(1) + '천' : n + '';
 function calDay(d) {
   return { weight: items('weight').filter(x => x.d === d), exercise: items('ex-' + d.slice(0, 4)).filter(x => x.d === d), ledger: items('led-' + d.slice(0, 7)).filter(x => x.d === d), event: evs(d), todo: todos().filter(x => x.due ? x.due === d : x.done === d), diary: items('dia-' + d.slice(0, 7)).filter(x => x.d === d), dday: items('dday').filter(x => ddOn(x, d)) };
 }
 const calText = { // 달력 칸과 주간 줄에 쓰는 짧은 요약
-  weight: l => l[0].kg + 'kg', exercise: l => { const m = l.reduce((s, x) => s + (+x.min || 0), 0); return m ? m + '분' : l.length + '건'; },
+  weight: l => l[0].kg + 'kg', exercise: l => { const m = l.reduce((s, x) => s + (+x.min || 0), 0); return m ? m + '분' : '했음'; },
   ledger: l => { const o = sum(l, '지출'), i = sum(l, '수입'); return o ? '-' + man(o) : '+' + man(i); }, event: l => l.length > 1 ? l.length + '건' : l[0].title, todo: l => l.filter(x => x.done).length + '/' + l.length, diary: l => l[0].text.split('\n')[0].slice(0, 12), dday: l => l.length > 1 ? l.length + '개' : l[0].title
 };
+const isCk = x => x.id === 'ck-' + x.d; // 체크만 한 운동 기록
+const exOn = R => new Set(exAll().filter(x => inR(x.d, R)).map(x => x.d)).size; // 운동한 날 수
+const monR = (d, n = 0) => { const x = toD(d); return [ymd(new Date(x.getFullYear(), x.getMonth() + n, 1)), ymd(new Date(x.getFullYear(), x.getMonth() + n + 1, 0))]; };
+const exRow = d => chk('exChk', d === ymd() ? '오늘 운동했어요' : `${md(d)} 운동했어요`, exOn([d, d]), `data-d="${d}"`);
 const short = x => x.sh || x.title;
-const moText = (k, l) => k === 'event' || k === 'todo' || k === 'dday' ? l.map(x => [k, short(x), k === 'todo' && x.done]) : k === 'exercise' ? l.map(x => [k, x.name]) : [[k, k === 'diary' ? '일기' : calText[k](l)]]; // 월간 칸에 바로 보이는 글
+const moText = (k, l) => k === 'event' || k === 'todo' || k === 'dday' ? l.map(x => [k, short(x), k === 'todo' && x.done]) : k === 'exercise' ? [[k + ' ck', '✓']] : [[k, k === 'diary' ? '일기' : calText[k](l)]]; // 월간 칸에 바로 보이는 글
 const wkText = { // 주간 세로 칸에 한 건씩 쓰는 글
-  weight: x => x.kg + 'kg', exercise: x => x.name + (x.min ? ` ${x.min}분` : ''), ledger: x => (x.k === '수입' ? '+' : '-') + man(x.amt), event: x => (x.s ? x.s + ' ' : '') + short(x), todo: short, diary: x => calText.diary([x]), dday: x => x.title
+  weight: x => x.kg + 'kg', exercise: x => isCk(x) ? '✓' : x.name + (x.min ? ` ${x.min}분` : ''), ledger: x => (x.k === '수입' ? '+' : '-') + man(x.amt), event: x => (x.s ? x.s + ' ' : '') + short(x), todo: short, diary: x => calText.diary([x]), dday: x => x.title
 };
 const ddRow = x => `<div class="item"><p class="grow"><b>${x.txt}</b> ${esc(x.title)}<br><small>${kd(x.run ? x.d : x.on)}${x.kind === '매년' ? ', 매년' : x.run ? '부터' : ''}</small></p>${acts('dday', x)}</div>`;
 const calRow = {
@@ -273,6 +277,14 @@ function dayPanel(d) {
     const l = D[k], open = UI.addK === k || UI.copy?.k === k, ed = UI.edit?.k === k;
     return card(`${badge(k)}${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : btn('addK', '+ 적기', 'link', `data-k="${k}"`));
   }).join('');
+}
+function exCard(d) { // 건강: 운동은 체크 한 번, 달마다 며칠 했는지 센다
+  const R = monR(d), l = calDay(d).exercise.filter(x => !isCk(x)), open = UI.addK === 'exercise', ed = UI.edit?.k === 'exercise', n = exOn(R), q = exOn(monR(d, -1));
+  return card(`${badge('exercise')}운동`, '', `<p><span class="big">${n}일</span> <small>${+d.slice(5, 7)}월에 운동한 날${q ? `, 지난달 ${q}일` : ''}</small></p><div class="exck">${exRow(d)}</div>` + (l.length ? `<div>${l.map(calRow.exercise).join('')}</div>` : '') + (open || ed ? form('exercise', 'c' + d, d) + (ed ? '' : btn('addK', '닫기')) : '') + `<div class="row wrapr">${open || ed ? '' : btn('addK', '종목 적기', 'link', 'data-k="exercise"')}${btn('calStat', '통계', 'link', 'data-k="exercise"')}${btn('go', '전체 목록', 'link', 'data-r="log-exercise"')}</div>`);
+}
+function wtCard(d) { // 건강: 몸무게는 달력에 넣지 않고 한 달 그래프로 본다
+  const R = monR(d), W = wts().filter(x => inR(x.d, R)), x = W.find(x => x.d === d), open = UI.addK === 'weight', ed = UI.edit?.k === 'weight', df = W.length > 1 ? W.at(-1).kg - W[0].kg : 0;
+  return card(`${badge('weight')}몸무게`, `${+d.slice(5, 7)}월`, (W.length ? `<p><span class="big">${W.at(-1).kg}kg</span> <small>${W.length > 1 ? `이달 처음보다 ${df > 0 ? '+' : ''}${df.toFixed(1)}kg` : md(W[0].d)}</small></p>${chart(W, R)}` : none('이 달에는 몸무게 기록이 없습니다.')) + (x && !ed ? `<div class="item"><p class="grow">${md(d)} <b>${x.kg}kg</b></p>${acts('weight', x)}</div>` : '') + (open || ed ? form('weight', 'c' + d, d) + (ed ? '' : btn('addK', '닫기')) : '') + `<div class="row wrapr">${btn('calStat', '통계', 'link', 'data-k="weight"')}${btn('go', '전체 목록', 'link', 'data-r="log-weight"')}</div>`, open || ed || x ? '' : btn('addK', '+ 적기', 'link', 'data-k="weight"'));
 }
 const md = d => kd(d).replace(/ \(.\)$/, '');
 const span7 = a => { const b = add(a, 6); return `${md(a)} ~ ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) + '일' : md(b)}`; };
@@ -296,13 +308,12 @@ function vCal() {
   let tot = '';
   if (v !== 'day') {
     const two = l => `<section class="stats two">${l.map(([n, x, y]) => `<div><span>${n}</span><b>${x}</b><small>${y}</small></div>`).join('')}</section>`;
-    if (H) { const W = wts().filter(x => inR(x.d, R)), E = exAll().filter(x => inR(x.d, R)), df = W.length > 1 ? W.at(-1).kg - W[0].kg : 0; tot = two([['운동', E.reduce((s, x) => s + (+x.min || 0), 0) + '분', `운동한 날 ${new Set(E.map(x => x.d)).size}일`], ['몸무게', W.length ? W.at(-1).kg + 'kg' : '없음', W.length > 1 ? `기간 처음보다 ${df > 0 ? '+' : ''}${df.toFixed(1)}kg` : '']]); }
-    else if (F === 'ledger') { const L = [...new Set(R.map(x => x.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)); tot = two([['지출', won(sum(L, '지출')), `${L.length}건`], ['수입', won(sum(L, '수입')), '']]); }
+    if (F === 'ledger') { const L = [...new Set(R.map(x => x.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)); tot = two([['지출', won(sum(L, '지출')), `${L.length}건`], ['수입', won(sum(L, '수입')), '']]); }
   }
   return `<div class="stack"><div class="row sp"><h1>${H ? '건강' : '다이어리'}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>
   <div class="row sp">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
-  <div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${badge(k)}${TOPICS[k]}</button>`).join('')}${H ? '' : ['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>
-  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid">${dayPanel(d)}</div>${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`;
+  ${H ? exCard(d) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${badge(k)}${TOPICS[k]}</button>`).join('')}${['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
+  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid">${dayPanel(d)}</div>${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
 }
 
 /* ---------- 통계 ---------- */
@@ -338,7 +349,7 @@ function vStat() {
       return num(c(rd, R), c(rd, Q), n) + bars('read', buckets(pt(rd), R), n, '읽은 장') + (one ? num(c(m, R), c(m, Q), v) + bars('read', buckets(pt(m), R), v, '새로 외운 구절') + num(c(nt, R), c(nt, Q), g) + bars('read', buckets(pt(nt), R), g, '묵상') + `<p class="dim">지금까지 1독 ${pct(reading().done.length, 1189)}%, 계시록 암송 ${pct(memo().learned.length, 404)}%</p>` : `<p class="dim">새로 외운 구절 ${c(m, R)}절, 묵상 ${c(nt, R)}건</p>`);
     },
     weight: () => { const l = wts().filter(x => inR(x.d, R)), k = l.map(x => x.kg); if (!l.length) return none('이 기간에는 기록이 없습니다.'); const d = k.at(-1) - k[0]; return `<p><span class="big">${k.at(-1)}kg</span> <small>${l.length > 1 ? `기간 처음보다 ${d > 0 ? '+' : ''}${d.toFixed(1)}kg` : '한 번 기록'}</small></p>${chart(l, R)}<p class="dim">평균 ${(k.reduce((a, b) => a + b) / k.length).toFixed(1)}kg, 가장 낮음 ${Math.min(...k)}kg, 가장 높음 ${Math.max(...k)}kg</p>`; },
-    exercise: () => { const l = exAll(), i = l.filter(x => inR(x.d, R)), s = r => l.filter(x => inR(x.d, r)).reduce((a, x) => a + (+x.min || 0), 0), f = x => x + '분', T = top5(i, x => x.name, x => +x.min || 0); return num(s(R), s(Q), f) + bars('exercise', buckets(i.map(x => [x.d, +x.min || 0]), R), f, '운동 시간') + `<p class="dim">운동한 날 ${new Set(i.map(x => x.d)).size}일, 기록 ${i.length}건</p>` + (one && T.length ? '<h3>종목별</h3>' + share(T, s(R), f) : ''); },
+    exercise: () => { const i = exAll().filter(x => inR(x.d, R)), s = i.reduce((a, x) => a + (+x.min || 0), 0), f = x => x + '분', g = x => x + '일', T = top5(i, x => x.name, x => +x.min || 0); return num(exOn(R), exOn(Q), g) + (UI.sv === 'year' ? bars('exercise', buckets([...new Set(i.map(x => x.d))].map(d => [d, 1]), R), g, '운동한 날') : i.length ? `<p>${[...new Set(i.map(x => x.d))].sort().map(d => UI.sv === 'month' ? +d.slice(8) + '일' : md(d)).join(', ')}</p>` : none('이 기간에는 기록이 없습니다.')) + (s ? `<p class="dim">적은 운동 시간 ${s}분</p>` + (one ? bars('exercise', buckets(i.map(x => [x.d, +x.min || 0]), R), f, '운동 시간') + '<h3>종목별 시간</h3>' + share(T, s, f) : '') : ''); },
     ledger: () => { const all = Store.ids('led-').flatMap(items), i = all.filter(x => inR(x.d, R)), o = i.filter(x => x.k === '지출'), s = sum(i, '지출'), inc = sum(i, '수입'), T = top5(o, x => x.cat, x => x.amt); return num(s, sum(all.filter(x => inR(x.d, Q)), '지출'), won) + bars('ledger', buckets(o.map(x => [x.d, x.amt]), R), won, '지출') + `<p class="dim">수입 ${won(inc)}, 남은 돈 ${won(inc - s)}</p>` + (T.length ? '<h3>분류별 지출</h3>' + share(one ? T : T.slice(0, 3), s, won) : '') + (one && o.length ? '<h3>카드·계좌별 지출</h3>' + share(top5(o, x => x.pay || '적지 않음', x => x.amt), s, won) : ''); },
     todo: () => { const l = items('todo'), dn = r => l.filter(x => x.done && inR(x.done, r)), f = x => x + '건', due = l.filter(x => x.due && inR(x.due, R)); return num(dn(R).length, dn(Q).length, f) + bars('todo', buckets(dn(R).map(x => [x.done, 1]), R), f, '끝낸 할일') + (due.length ? `<p class="dim">이 기간이 기한인 할일 ${due.length}건 중 ${due.filter(x => x.done).length}건 끝냄</p>` : ''); },
     routine: () => { if (!span.length || R[0] > t) return none('아직 오지 않은 기간입니다.'); const D = span.map(d => [d, routines(d)]), rs = routines(t), T = rs.map(r => [r.name, D.filter(([, l]) => l.find(y => y.id === r.id)?.done).length]), tot = T.reduce((s, x) => s + x[1], 0); return `<p><span class="big">${Math.round(tot / Math.max(1, rs.length * span.length) * 100)}%</span> <small>${span.length}일 동안 지킨 비율</small></p>` + share(T, span.length, n => `${n} / ${span.length}일`) + (one ? bars('routine', buckets(D.map(([d, l]) => [d, l.filter(y => y.done).length]), R), n => n + '개', '지킨 루틴') : ''); }
@@ -506,13 +517,24 @@ function render() {
   draw(); if (playing) mark(playing.list[playing.i]?.key);
 }
 function draw() { document.querySelectorAll('svg.chart').forEach(draw1); }
-function draw1(g) {
-  const D = g.dataset, l = D.a0 ? wts().filter(x => inR(x.d, [D.a0, D.b0])) : wts().slice(-30); if (l.length < 2 || !g.clientWidth) return;
-  const W = g.clientWidth, H = 150, k = l.map(x => x.kg), lo = Math.min(...k) - .5, hi = Math.max(...k) + .5, x0 = toD(l[0].d), span = Math.max(1, toD(l.at(-1).d) - x0);
-  const P = l.map(x => [14 + (toD(x.d) - x0) / span * (W - 28), 26 + (hi - x.kg) / (hi - lo) * (H - 62)]);
-  g.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  g.innerHTML = `<polyline points="${P.map(p => p.join()).join(' ')}" fill="none" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round"/>${P.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--teal)" stroke="var(--card)" stroke-width="2"><title>${esc(l[i].d)} ${l[i].kg}kg</title></circle>`).join('')}<text x="8" y="${H - 6}">${esc(l[0].d.slice(5).replace('-', '/'))} ${l[0].kg}kg</text><text x="${W - 8}" y="${H - 6}" text-anchor="end">${esc(l.at(-1).d.slice(5).replace('-', '/'))} ${l.at(-1).kg}kg</text>`;
+function draw1(g) { // 하루가 점 하나. 기간을 받으면 그 기간 전체를 가로 눈금으로 쓴다
+  const D = g.dataset, l = D.a0 ? wts().filter(x => inR(x.d, [D.a0, D.b0])) : wts().slice(-30); if (!l.length || !g.clientWidth) return;
+  const W = g.clientWidth, H = g.clientHeight || 190, k = l.map(x => x.kg), step = [.5, 1, 2, 5, 10, 20, 50].find(s => (Math.max(...k) - Math.min(...k)) / s <= 3) || 100;
+  let lo = Math.floor(Math.min(...k) / step) * step, hi = Math.ceil(Math.max(...k) / step) * step; if (lo === hi) { lo -= step; hi += step; }
+  const a = D.a0 || l[0].d, b = D.b0 || l.at(-1).d, n = gap(a, b), L = 46, Rt = 14, T = 30, B = 28;
+  const X = d => n ? L + 6 + gap(a, d) / n * (W - L - Rt - 6) : (L + W - Rt) / 2, Y = v => T + (hi - v) / (hi - lo) * (H - T - B), P = l.map(x => [X(x.d), Y(x.kg)]);
+  const grid = Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => +(lo + i * step).toFixed(1));
+  const tick = [...new Set(n > 45 ? [a, b] : (W < 300 ? [0, 2, 4] : [0, 1, 2, 3, 4]).map(i => add(a, Math.round(n * i / 4))))];
+  const s = P[+g.dataset.on] ? +g.dataset.on : l.length - 1, tx = `${md(l[s].d)} ${l[s].kg}kg`;
+  g.setAttribute('viewBox', `0 0 ${W} ${H}`); g._p = P;
+  g.innerHTML = grid.map(v => `<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('')
+    + tick.map((d, i) => `<text x="${X(d)}" y="${H - 6}" text-anchor="${tick.length > 1 && i === tick.length - 1 ? 'end' : 'middle'}">${n > 45 ? d.slice(2, 7).replace('-', '.') : n > 7 && D.a0 ? +d.slice(8) + '일' : +d.slice(5, 7) + '/' + +d.slice(8)}</text>`).join('')
+    + (P.length > 1 ? `<polyline points="${P.map(p => p.join()).join(' ')}" fill="none" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round" opacity=".55"/>` : '')
+    + P.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === s ? 7 : P.length > 40 ? 3 : 5}" fill="var(--teal)" stroke="var(--card)" stroke-width="2"/>`).join('')
+    + `<text class="on" x="${W}" y="14" text-anchor="end">${tx}</text>`;
 }
+function near(e) { const g = e.target.closest?.('svg.chart'); if (!g?._p) return; const x = e.clientX - g.getBoundingClientRect().left; let m = 0; g._p.forEach((p, i) => { if (Math.abs(p[0] - x) < Math.abs(g._p[m][0] - x)) m = i; }); if (g.dataset.on !== String(m)) { g.dataset.on = m; draw1(g); } }
+document.addEventListener('click', near); document.addEventListener('pointermove', near);
 let tm; function toast(s, undo) { const e = $('#toast'); e.innerHTML = `<span>${esc(s)}</span>${undo ? '<button data-a="undo">되돌리기</button>' : ''}`; UI.undo = undo; e.className = 'on'; clearTimeout(tm); tm = setTimeout(() => e.className = '', undo ? 7000 : 2600); }
 function route(r) { if (location.hash === '#' + r) return apply(); location.hash = r; }
 function apply() {
@@ -523,7 +545,7 @@ function apply() {
 const saveNote = n => Store.patch('note-' + uid(), { d: ymd(), ts: Date.now(), ...n });
 const A = {
   go: d => route(d.r), retry: () => render(), scope: d => { UI.scope = d.k; render(); },
-  refresh, bar: () => {}, sv: d => { UI.sv = d.k; render(); }, sf: d => { UI.sf = d.k; render(); scrollTo(0, 0); }, calStat: () => { UI.sf = UI.cf; UI.sd = UI.cd; UI.sv = UI.cv === 'week' ? 'week' : 'month'; route('stat'); },
+  refresh, bar: () => {}, sv: d => { UI.sv = d.k; render(); }, sf: d => { UI.sf = d.k; render(); scrollTo(0, 0); }, calStat: d => { UI.sf = d.k || UI.cf; UI.sd = UI.cd; UI.sv = UI.cv === 'week' ? 'week' : 'month'; route('stat'); },
   sMove: d => { UI.sd = statR(+d.n)[0]; render(); },
   cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; render(); }, cf: d => { UI.cf = d.k; endCopy(); UI.edit = UI.addK = null; render(); },
   cd: d => { UI.cd = d.d; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; render(); },
@@ -565,7 +587,13 @@ const A = {
   del: d => { const x = find(d.k, d.id, d.d); if (!x) return; const { id, ...o } = x, doc = FORMS[d.k].doc(x); if (UI.edit?.x.id === id) UI.edit = null; Store.patch(doc, { i: { [id]: null } }); toast('지웠습니다.', () => Store.patch(doc, { i: { [id]: o } })); },
   undo: () => { const u = UI.undo; $('#toast').className = ''; if (u) u(); },
   todoChk: d => Store.patch('todo', { i: { [d.id]: { done: find('todo', d.id).done ? null : ymd() } } }),
-  rtChk: d => { const r = routines(d.d).find(x => x.id === d.id); if (r.auto && AUTO[r.id][1](d.d)) return toast('기록이 있어 자동으로 체크됐습니다.'); Store.patch('rlog-' + d.d.slice(0, 7), { d: { [d.d]: { [d.id]: r.done ? null : 1 } } }); },
+  exChk: d => {
+    if (d.d > ymd()) return toast('아직 오지 않은 날입니다.');
+    const l = items('ex-' + d.d.slice(0, 4)).filter(x => x.d === d.d); if (l.some(x => !isCk(x))) return toast('적은 종목이 있어 체크되어 있습니다. 종목을 지우면 풀립니다.');
+    Store.patch('ex-' + d.d.slice(0, 4), { i: { ['ck-' + d.d]: l.length ? null : { d: d.d, name: '운동', min: '', sets: '', memo: '' } } });
+    if (!l.length) toast(`${+d.d.slice(5, 7)}월에 ${exOn(monR(d.d))}일 운동했습니다.`);
+  },
+  rtChk: d => { const r = routines(d.d).find(x => x.id === d.id); if (d.id === 'ex' && !rlog(d.d).ex) return A.exChk(d); if (r.auto && AUTO[r.id][1](d.d)) return toast('기록이 있어 자동으로 체크됐습니다.'); Store.patch('rlog-' + d.d.slice(0, 7), { d: { [d.d]: { [d.id]: r.done ? null : 1 } } }); },
   rtOff: d => Store.patch('routine', { off: { [d.id]: (Store.get('routine').off || {})[d.id] ? null : 1 } }),
   month: d => { const [y, m] = UI.month.split('-').map(Number); UI.month = ymd(new Date(y, m - 1 + +d.n, 1)).slice(0, 7); render(); },
   flip: d => { UI.flip = d.id; render(); }, stu: d => { const x = find('study', d.id), l = +d.n ? Math.min(7, (x.l || 0) + 1) : 0; UI.flip = null; Store.patch('study', { i: { [d.id]: { l, due: add(ymd(), l ? STEP[l] : 1) } } }); },
