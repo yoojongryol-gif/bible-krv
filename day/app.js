@@ -582,6 +582,7 @@ const SIZES = [[0.9, '작게'], [1, '보통'], [1.15, '크게'], [1.3, '더 크�
 function vSet() {
   const s = set();
   return `<div class="stack"><div class="row sp"><h1>설정</h1></div>
+  ${place()}
   ${window.PWA ? `<section class="card"><h2>앱 새로고침 <small>지금 버전 ${window.PWA.v}</small></h2><small>누르면 최신 화면을 받아 옵니다. 적어 둔 기록은 그대로 남습니다.</small>${btn('refresh', '새로고침', 'btn')}</section>` : ''}
   <section class="card"><h2>글자 크기</h2><div class="sizes">${SIZES.map(([n, l]) => `<button data-a="fs" data-n="${n}" aria-pressed="${s.fs === n}"><b style="--z:${Math.round(17 * n)}px">가</b><span>${l}</span></button>`).join('')}</div><small>누르면 바로 바뀝니다. 성경 본문은 성경 화면의 가+, 가−로 따로 조절합니다.</small></section>
   <div class="grid">
@@ -589,7 +590,29 @@ function vSet() {
   <div class="stack"><section class="card"><h2>성경 1독</h2>${planForm()}${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
   <section class="card"><h2>암송과 듣기</h2><label>하루 새 구절<select id="s-per" data-set="per">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option value="${n}" ${n === s.per ? 'selected' : ''}>${n}절</option>`).join('')}</select></label><label>읽어 주는 빠르기<select id="s-rate" data-set="rate">${[[0.7, '느리게'], [0.9, '보통'], [1.1, '조금 빠르게'], [1.3, '빠르게']].map(([n, l]) => `<option value="${n}" ${n === s.rate ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
   <section class="card"><h2>기록 내보내기</h2><small>모든 기록을 JSON으로 복사합니다. 백업하거나 Muse 같은 AI에 붙여 넣을 수 있습니다. 가계부와 일기도 들어 있으니 붙여 넣을 곳을 확인하세요.</small>${btn('copyAll', '전체 기록 복사', 'btn')}${btn('copyWeek', '최근 7일 요약 복사')}</section>
-  ${UI.imp ? inView() : ''}${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>기록은 이 핸드폰에만 저장됩니다. 앱을 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label></section><section class="card"><h2>복사한 기록 가져오기</h2><small>기록 글을 복사한 뒤 아래 버튼을 누르세요. 아이폰이 물으면 붙여넣기를 누릅니다.</small>${btn('clip', '복사한 기록 가져오기', 'btn')}<label>버튼이 안 되면 여기에 붙여 넣기<textarea id="s-paste" placeholder="복사한 기록"></textarea></label>${btn('paste', '붙여 넣은 기록 읽기')}</section>` : ''}</div></div></div>`;
+  ${UI.imp ? inView() : ''}${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>로그인하지 않으면 기록은 이 기기에만 저장됩니다. 앱을 지우면 그 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label></section><section class="card"><h2>복사한 기록 가져오기</h2><small>기록 글을 복사한 뒤 아래 버튼을 누르세요. 아이폰이 물으면 붙여넣기를 누릅니다. 이미 있는 기록은 바꾸지 않고, 빠진 기록만 더합니다.</small>${btn('clip', '복사한 기록 가져오기', 'btn')}<label>버튼이 안 되면 여기에 붙여 넣기<textarea id="s-paste" placeholder="복사한 기록"></textarea></label>${btn('paste', '붙여 넣은 기록 읽기')}</section>` : `<section class="card"><h2>다른 곳의 기록 합치기</h2><small>홈 화면에 설치한 앱처럼 계정에 연결되지 않은 곳에 적은 기록을 여기로 옮깁니다. 그 앱의 설정에서 <b>전체 기록 복사</b>를 누른 뒤, 아래 버튼을 누르거나 칸에 붙여 넣으세요. 이미 있는 기록은 바꾸지 않고, 빠진 기록만 더합니다.</small>${btn('clip', '복사한 기록 가져오기', 'btn')}<label>버튼이 안 되면 여기에 붙여 넣기<textarea id="s-paste" placeholder="복사한 기록"></textarea></label>${btn('paste', '붙여 넣은 기록 읽기')}<label>백업 파일로 합치기<input id="s-file" type="file" accept=".json,application/json"></label></section>`}</div></div></div>`;
+}
+function place() { // 지금 기록이 어디에 저장되는지
+  if (window.PWA) return fbCard();
+  const st = Store.status(), mv = Store.info(), when = mv && mv.at ? ymd(new Date(mv.at)) : '';
+  const body = st.mode === 'cloud' ? `<p>기록을 Claude 계정에 저장하고 있습니다. 같은 계정으로 claude.ai에서 이 앱을 열면 노트북과 핸드폰에서 같은 기록이 보입니다.</p>${mv && mv.n ? `<small>이 기기에 있던 기록을 ${when}에 계정으로 옮겼습니다. 옮기기 전 기록은 이 기기에 백업으로 남겨 두었습니다.</small>` : ''}`
+    : st.mode === 'loading' ? '<p>계정에 저장된 기록을 불러오는 중입니다.</p>'
+    : `<p>지금은 <b>이 기기에만</b> 저장하고 있습니다. 다른 기기에서는 이 기록이 보이지 않습니다.</p><small>${window.claude?.use ? '계정에 다시 연결되면 이 기기에 적은 기록을 계정으로 올립니다. 화면을 새로 열어 보세요.' : 'claude.ai에 로그인해서 이 앱을 열면 계정에 저장됩니다. 여기 기록은 설정의 전체 기록 복사로 옮길 수 있습니다.'}</small>`;
+  return `<section class="card"><h2>저장 위치 <small>${st.mode === 'cloud' ? '계정' : st.mode === 'loading' ? '불러오는 중' : '이 기기'}</small></h2>${body}</section>`;
+}
+function fbCard() { // 홈 화면 앱: 마이플래너와 같은 이메일로 로그인해 기기끼리 맞춘다
+  const st = Store.status(), f = Store.fb.st, u = f.user, mv = Store.info();
+  if (u) return `<section class="card"><h2>노트북과 핸드폰 맞추기 <small>${st.mode === 'cloud' ? '맞춰짐' : '연결 중'}</small></h2><p>${esc(u.email || '')}로 로그인했습니다. 이 주소로 로그인한 모든 기기에서 같은 기록이 보입니다.</p>${mv && mv.n ? `<small>이 기기에 있던 기록을 ${ymd(new Date(mv.at))}에 함께 올렸습니다. 올리기 전 기록은 이 기기에 백업으로 남겨 두었습니다.</small>` : ''}<div class="row">${btn('fbOut', '로그아웃', 'link')}</div><small>로그아웃해도 이 기기의 기록은 그대로 남고, 다른 기기와 맞추는 것만 멈춥니다.</small></section>`;
+  return `<section class="card"><h2>노트북과 핸드폰 맞추기 <small>이 기기에만 저장 중</small></h2><p>마이플래너, 하루기록에서 쓰는 이메일과 비밀번호로 로그인하세요. 노트북에서는 같은 주소를 크롬에서 열고 같은 이메일로 로그인하면 됩니다. 이 기기에 있던 기록은 로그인할 때 함께 올라갑니다.</p>
+  <label>이메일<input id="s-fbmail" type="email" autocomplete="username" inputmode="email" value="${esc(UI.draft['s-fbmail'] ?? '')}"></label>
+  <label>비밀번호<input name="fbpw" type="password" autocomplete="current-password"></label>
+  ${f.err ? `<p class="dim">${esc(f.err)}</p>` : ''}<div class="row">${btn('fbIn', f.busy ? '로그인하는 중' : '로그인', 'btn')}${btn('fbNew', '처음이면 계정 만들기', 'link')}</div></section>`;
+}
+async function fbGo(create) {
+  const e = ($('#s-fbmail')?.value || '').trim(), pw = $('[name=fbpw]')?.value || '';
+  if (!e || !pw) return toast('이메일과 비밀번호를 적어 주세요.');
+  try { await Store.fb.signIn(e, pw, create); delete UI.draft['s-fbmail']; render(); toast('로그인했습니다. 기록을 맞추고 있습니다.'); }
+  catch (x) { render(); toast(Store.fb.st.err || '로그인하지 못했습니다.'); }
 }
 function weekText() {
   const t = ymd(), R = [add(t, -6), t], rd = Object.values(readMap()).filter(d => d && inR(d, R)).length, mm = memo(), w = wts().filter(x => inR(x.d, R)), l = [...new Set(days(R).map(d => d.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)), ex = exAll().filter(x => inR(x.d, R));
@@ -644,8 +667,9 @@ function restore(s) {
     UI.imp = m; delete UI.draft['s-paste']; render(); $('#imp')?.scrollIntoView({ block: 'start' }); return;
   }
   if (!ob(j) || j.app !== '나의 하루' || !ob(j.data) || !Object.values(j.data).every(ob)) return toast('나의 하루 백업이 아닙니다.');
-  const n = Object.entries(j.data); n.forEach(([id, d]) => Store.patch(id, d));
-  delete UI.draft['s-paste']; render(); toast('기록을 되살렸습니다.');
+  if (!Store.ready()) return toast('저장된 기록을 다 불러온 뒤 다시 눌러 주세요.');
+  const got = Object.entries(j.data).filter(([id, d]) => Store.add(id, d)).length;
+  delete UI.draft['s-paste']; render(); toast(got ? '기록을 합쳤습니다. 이미 있던 기록은 그대로 두었습니다.' : '새로 넣을 기록이 없습니다. 모두 들어 있습니다.');
 }
 async function saveFile() {
   const name = '나의하루-백업-' + ymd() + '.json', f = new File([dump()], name, { type: 'application/json' });
@@ -662,8 +686,9 @@ async function copy(s) { try { await navigator.clipboard.writeText(s); toast('�
 function top() {
   const h = new Date().getHours(), t = ymd(), st = Store.status(), hi = h < 5 ? '고요한 새벽이에요.' : h < 12 ? '좋은 아침이에요.' : h < 18 ? '좋은 오후예요.' : '좋은 저녁이에요.';
   const rt = routines(t), left = rt.filter(r => !r.done).length;
-  const sync = st.note || (st.mode === 'loading' ? '저장된 기록을 불러오는 중입니다.' : '');
-  $('#top').innerHTML = (sync ? `<p id="sync">${esc(sync)}</p>` : '') + (UI.tab !== 'today' ? '' : `<div><div class="row sp"><div><p class="now">${toD(t).getFullYear()}년 ${kd(t)}</p><h1>${hi}</h1></div>${on('routine') ? `<p class="due">오늘 루틴<b>${left ? left + '개 남음' : '모두 완료'}</b></p>` : ''}</div>
+  const sync = st.note || (st.mode === 'loading' ? '저장된 기록을 불러오는 중입니다.' : st.mode === 'cloud' ? '' : window.PWA ? (Store.fb.st.user ? '기록을 맞추는 중입니다.' : '이 기기에만 저장하고 있습니다. 설정에서 로그인하면 노트북과 핸드폰이 같은 기록을 씁니다.') : '이 기기에만 저장하고 있습니다. 노트북과 핸드폰에서 같은 기록을 보려면 claude.ai에서 여세요.');
+  const ok = !sync && st.mode === 'cloud' && (UI.tab === 'today' || UI.tab === 'manage');
+  $('#top').innerHTML = (sync ? `<p id="sync">${esc(sync)}</p>` : ok ? `<p id="sync" class="ok">${window.PWA ? '동기화됨 · 로그인한 모든 기기에서 같은 기록이 보입니다' : '계정에 저장됨 · 노트북과 핸드폰에서 같은 기록이 보입니다'}</p>` : '') + (UI.tab !== 'today' ? '' : `<div><div class="row sp"><div><p class="now">${toD(t).getFullYear()}년 ${kd(t)}</p><h1>${hi}</h1></div>${on('routine') ? `<p class="due">오늘 루틴<b>${left ? left + '개 남음' : '모두 완료'}</b></p>` : ''}</div>
   <div class="row sp wrap" style="margin-top:14px"><div class="seg">${[['day', '금일'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="scope" data-k="${k}" aria-pressed="${UI.scope === k}" style="padding:0 16px">${l}</button>`).join('')}</div><div class="row">${btn('calAdd', '+ 할일', 'btn', 'data-k="todo"')}${btn('go', '설정', 'pill', 'data-r="manage"')}</div></div></div>`);
 }
 const VIEW = { today: vToday, bible: vBible, memorize: vMem, notes: vNotes, log: vLog, cal: vCal, health: vCal, stat: vStat, manage: vSet };
@@ -785,6 +810,7 @@ const A = {
     Store.patch('fixed', { i: add1 }); Object.entries(gone).forEach(([k, v]) => Store.patch(k, v));
     toast(`고정지출 ${l.length}건을 옮겼습니다.`, () => { Store.patch('fixed', { i: Object.fromEntries(Object.keys(add1).map(k => [k, null])) }); Object.entries(back).forEach(([k, v]) => Store.patch(k, v)); });
   },
+  fbIn: () => fbGo(false), fbNew: () => fbGo(true), fbOut: async () => { await Store.fb.signOut(); render(); toast('로그아웃했습니다. 이 기기의 기록은 그대로 있습니다.'); },
   copyAll: () => copy(dump()), copyWeek: () => copy(weekText()), saveFile, paste: () => restore($('#s-paste').value), noTip: () => { UI.noTip = true; render(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset); if (b?.dataset.a === 'bar') showBar(b); });
@@ -832,7 +858,7 @@ const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.ta
 function soft() { if (typing()) wait = true; else render(); }
 document.addEventListener('focusout', () => setTimeout(() => { if (wait && !typing()) { wait = false; render(); } }, 250));
 function keep() { window.claude?.hot?.snapshot?.(() => ({ draft: UI.draft, b: UI.b, c: UI.c, sel: UI.sel })); }
-function boot(s) { if (s?.draft) { UI.draft = s.draft; UI.b = s.b ?? 65; UI.c = s.c ?? 0; UI.sel = s.sel || []; } apply(); keep(); Store.start(w => w === 'status' ? (typing() || top()) : w === 'remote' ? soft() : render()); }
+function boot(s) { if (s?.draft) { UI.draft = s.draft; UI.b = s.b ?? 65; UI.c = s.c ?? 0; UI.sel = s.sel || []; } apply(); keep(); Store.start(w => w === 'status' ? (typing() || top()) : w === 'remote' ? soft() : w === 'moved' ? (soft(), toast('이 기기에 있던 기록을 계정으로 옮겼습니다. 이제 다른 기기에서도 보입니다.')) : render()); }
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
 // 설치형 앱: 처음 켠 뒤 성경 66권을 미리 받아 인터넷 없이도 읽게 한다
 async function keepBible() {

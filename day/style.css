@@ -114,3 +114,4 @@ summary{cursor:pointer;color:var(--dim);font-size:calc(14px*var(--fs));min-heigh
 [data-slide],[data-slide] *,.slh,.slh *{touch-action:pan-y}
 #imp .paste+.paste{margin-top:8px}#imp{scroll-margin-top:12px}
 .note{background:var(--cream);border:1px solid var(--creamline);border-radius:16px;padding:12px 14px}
+#sync.ok{background:transparent;color:var(--teal);padding:6px 16px 0}
