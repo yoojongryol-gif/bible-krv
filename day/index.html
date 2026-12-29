@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <header id="top"></header>
@@ -24,12 +24,12 @@
 <script>
 // 설치형 앱 설정: 본문은 이 저장소의 성경 앱(../data)을 함께 쓴다
 // 앱을 고칠 때마다 v 와 아래 파일 주소의 숫자를 함께 올린다. 열려 있는 앱이 이 숫자를 보고 새 화면으로 바뀐다
-window.PWA = { data: '../data/', v: 9 };
+window.PWA = { data: '../data/', v: 10 };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 navigator.storage?.persist?.().catch(() => {});
 </script>
-<script src="books.js?v=9"></script>
-<script src="store.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="books.js?v=10"></script>
+<script src="store.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
