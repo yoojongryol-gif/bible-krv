@@ -81,3 +81,5 @@ svg.chart{width:100%;height:150px;display:block}.chart text{font-size:13px;fill:
 .bars button{flex:1;padding:0 1px;min-height:0;height:100%;border-radius:0;display:flex;align-items:flex-end;justify-content:center}.bars i{width:100%;max-width:24px;background:var(--c);border-radius:4px 4px 0 0}.bars button.on i{outline:2px solid var(--ink);outline-offset:1px}
 .ticks{display:flex;font-size:13px;color:var(--dim)}.ticks span{flex:1;width:0;display:flex;justify-content:center;white-space:nowrap}
 summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:44px;display:flex;align-items:center}
+.hol{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 8px 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px}.hol b{color:var(--bad)}
+.dday{--c:var(--dim)}.dd{display:flex;flex-wrap:wrap;gap:8px}.dd button{flex:1 1 140px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 16px;display:grid;justify-items:start;text-align:start;gap:2px;box-shadow:var(--sh)}.dd b{font-size:22px;color:var(--teal);letter-spacing:-.02em}.dd span{font-size:15px;white-space:normal;overflow-wrap:anywhere}
