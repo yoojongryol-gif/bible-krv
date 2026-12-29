@@ -559,6 +559,14 @@ async function keepBible() {
     if (have < 66) for (const [n] of BOOKS) await fetch(PWA.data + encodeURIComponent(n) + '.json');
   } catch (e) {}
 }
+async function fresh() { // 새로 고친 앱이 올라와 있으면 바꾼다. 적던 글이 있으면 다음에 한다
+  try {
+    const m = (await (await fetch('index.html', { cache: 'no-store' })).text()).match(/v: (\d+)/), v = m && +m[1];
+    const busy = Object.values(UI.draft).some(Boolean) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || playing;
+    if (v > window.PWA.v && !busy && sessionStorage.fresh !== String(v)) { sessionStorage.fresh = v; location.reload(); }
+  } catch (e) {}
+}
+if (window.PWA) { fresh(); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh(); }); }
 if (window.PWA && navigator.serviceWorker) {
   const mine = () => /\/day\/sw\.js$/.test(navigator.serviceWorker.controller?.scriptURL || '');
   if (mine()) keepBible(); else navigator.serviceWorker.addEventListener('controllerchange', () => mine() && keepBible());
