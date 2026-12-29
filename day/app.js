@@ -12,7 +12,7 @@ const kd = s => { const d = toD(s); return (d.getFullYear() !== new Date().getFu
 const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const items = doc => Object.entries(Store.get(doc).i || {}).filter(([, v]) => v).map(([id, v]) => ({ id, ...v }));
-const btn = (a, label, cls = 'btn2', data = '') => `<button class="${cls}" data-a="${a}" ${data}>${label}</button>`;
+const btn = (a, label, cls = 'btn2', data = '') => `<button type="button" class="${cls}" data-a="${a}" ${data}>${label}</button>`;
 const ICON = { today: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', bible: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M12 6v5M10 8h4', memorize: 'M5 5h14v11H9l-4 4zM9 9h6M9 12h3', notes: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', log: 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z', stat: 'M5 19V11M10 19V5M15 19v-6M20 19V8', manage: 'M5 7h8M17 7h2M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 17h2M11 17h8M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0', health: 'M12 20 5 13a4.5 4.5 0 0 1 7-5.6A4.5 4.5 0 0 1 19 13z', cal: 'M5 6h14v13H5zM5 10h14M9 4v4M15 4v4' };
 
 /* ---------- 설정과 소주제 ---------- */
@@ -97,19 +97,26 @@ const FORMS = {
   study: { doc: () => 'study', f: [['q', '앞면(질문)', 'text', '', 1], ['a', '뒷면(답)', 'area', '', 1]] }
 };
 const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', dday: '디데이 저장', routine: '루틴 추가', study: '카드 추가' };
+function pastPick() { // 전에 적은 일정: 같은 일정은 한 번만, 최근 것부터
+  if (!UI.pick) return btn('pick1', '지난 일정 불러오기', 'btn2 full');
+  const q = (UI.draft.pq || '').trim(), seen = new Set(), t = ymd();
+  const l = items('event').sort((x, y) => (x.d > t) - (y.d > t) || (x.d > t ? x.d.localeCompare(y.d) : y.d.localeCompare(x.d))).filter(e => { const key = [e.title, e.s, e.e, e.place].join('|'); return !seen.has(key) && seen.add(key); });
+  const f = l.filter(e => !q || (e.title + ' ' + (e.place || '')).includes(q));
+  return `<div class="full past"><div class="row sp"><b>지난 일정</b>${btn('pick1', '접기', 'link')}</div>${l.length > 6 ? `<input id="pq" type="search" placeholder="제목이나 장소로 찾기" aria-label="지난 일정 찾기" value="${esc(UI.draft.pq || '')}">` : ''}${f.slice(0, 12).map(e => `<button type="button" data-a="load" data-id="${esc(e.id)}"><span>${esc(e.title)}</span><small>${[md(e.d), e.s && e.s + (e.e ? '~' + e.e : ''), esc(e.place || '')].filter(Boolean).join(', ')}</small></button>`).join('') || none(l.length ? '찾는 일정이 없습니다.' : '아직 적은 일정이 없습니다.')}${f.length > 12 ? '<small>최근 12개만 보입니다. 제목으로 찾아 보세요.</small>' : ''}</div>`;
+}
 function form(k, pre = 'f', date = ymd()) {
   const F = FORMS[k], ed = UI.edit?.k === k ? UI.edit.x : null;
   const cp = !ed && UI.copy?.k === k ? UI.copy.x : null; // 복사한 상태: 내용은 채우고 날짜는 지금 고른 날로 둔다
-  const val = n => cp ? n === 'd' ? (pre === 'f' ? cp.d : date) : cp[n] ?? '' : ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : '';
-  return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${cp ? `<p class="full dim"><b>${esc(cp.title)}</b> 일정을 복사했습니다. 날짜나 내용을 바꿔 저장하면 새 일정이 하나 더 생깁니다.</p>` : ''}${F.f.map(([n, l, t, at = '', full]) => {
+  const val = n => cp ? n === 'd' ? (pre === 'f' ? (UI.copy.load ? ymd() : cp.d) : date) : cp[n] ?? '' : ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : '';
+  return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${cp ? `<p class="full dim"><b>${esc(cp.title)}</b> 일정을 ${UI.copy.load ? '불러왔습니다. 날짜를 확인하고 추가해 주세요.' : '복사했습니다. 날짜나 내용을 바꿔 저장하면 새 일정이 하나 더 생깁니다.'}</p>` : ''}${k === 'event' && !ed && (!cp || UI.copy.load) ? pastPick() : ''}${F.f.map(([n, l, t, at = '', full]) => {
     const id = cp ? `copy-${k}-${n}` : `${pre}-${k}-${n}${ed ? '-' + ed.id : ''}`, v = UI.draft[id] ?? val(n);
     const el = Array.isArray(t) ? `<select id="${id}" data-n="${n}">${t.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`
       : t === 'area' ? `<textarea id="${id}" data-n="${n}" ${at}>${esc(v)}</textarea>`
       : `<input id="${id}" data-n="${n}" type="${t}" ${at} value="${esc(v)}">`;
     return `<label class="${full ? 'full' : ''}">${l}${el}</label>`;
-  }).join('')}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : cp ? '복사한 일정 추가' : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : cp ? btn('endCopy', '닫기') : ''}</div></form>`;
+  }).join('')}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : cp ? (UI.copy.load ? '일정 추가' : '복사한 일정 추가') : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : cp ? btn('endCopy', '닫기') : ''}</div></form>`;
 }
-function endCopy() { UI.copy = null; Object.keys(UI.draft).filter(k => k.startsWith('copy-')).forEach(k => delete UI.draft[k]); }
+function endCopy() { UI.copy = null; UI.pick = false; delete UI.draft.pq; Object.keys(UI.draft).filter(k => k.startsWith('copy-')).forEach(k => delete UI.draft[k]); }
 function submit(fm) {
   const k = fm.dataset.form, F = FORMS[k], x = {}; let bad = null;
   fm.querySelectorAll('[data-n]').forEach(e => {
@@ -121,10 +128,10 @@ function submit(fm) {
   if (bad) { bad.focus(); return toast(`${bad.closest('label').firstChild.textContent} 칸을 확인해 주세요.`); }
   if (k === 'event' && x.s && x.e && x.e < x.s) return toast('끝나는 시간이 시작보다 빠릅니다.');
   const ed = UI.edit?.k === k ? UI.edit.x : null, id = F.id ? F.id(x) : ed ? ed.id : uid();
-  const cp = !ed && UI.copy?.k === k;
+  const cp = !ed && UI.copy?.k === k, pre0 = fm.dataset.pre === 'f' && UI.copy?.load;
   if (cp && items(F.doc(x)).some(y => F.f.every(([n]) => (y[n] ?? '') === x[n]))) return toast('똑같은 일정이 이미 있습니다. 날짜나 내용을 바꿔 주세요.');
   fm.querySelectorAll('[data-n]').forEach(e => delete UI.draft[e.id]);
-  UI.edit = null; if (cp) UI.copy.x = x; else UI.addK = null;
+  UI.edit = null; if (cp) { UI.copy.x = x; if (pre0) UI.draft['copy-event-d'] = x.d; } else UI.addK = null;
   if (k === 'diary' && !ed) { const old = items(F.doc(x)).find(y => y.id === id); if (old) x.text = old.text + '\n' + x.text; }
   if (ed && (F.doc(ed) !== F.doc(x) || ed.id !== id)) Store.patch(F.doc(ed), { i: { [ed.id]: null } });
   if (k === 'study' && !ed) { x.l = 0; x.due = ymd(); }
@@ -506,7 +513,9 @@ const A = {
   cd: d => { UI.cd = d.d; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; render(); },
   cMove: d => { const n = +d.n; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; if (UI.cv === 'month') { const x = toD(UI.cd), l = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); UI.cd = ymd(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), l))); } else UI.cd = add(UI.cd, UI.cv === 'week' ? n * 7 : n); render(); },
   copyEv: d => { endCopy(); UI.edit = UI.addK = null; UI.copy = { k: 'event', x: find('event', d.id) }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
-  endCopy: () => { endCopy(); render(); },
+  pick1: () => { UI.pick = !UI.pick; delete UI.draft.pq; render(); },
+  load: d => { endCopy(); UI.pick = false; delete UI.draft.pq; UI.edit = UI.addK = null; UI.copy = { k: 'event', load: true, x: { ...find('event', d.id), rep: '없음' } }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
+  endCopy: () => { endCopy(); UI.addK = null; render(); },
   addK: d => { endCopy(); UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector('[data-form]'); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
   calAdd: d => { Object.assign(UI, { cd: ymd(), cv: 'day', cf: d.k, addK: d.k }); route(home(d.k)); }, calTopic: d => { Object.assign(UI, { cd: ymd(), cv: 'month', cf: d.k, addK: null }); route(home(d.k)); },
   openCh: d => { UI.found = null; openCh(+d.b, +d.c); },
@@ -552,7 +561,8 @@ function showBar(b) { const p = b.closest('.plot'); p.querySelector('.cap').text
 document.addEventListener('pointerover', e => { const b = e.pointerType === 'mouse' && e.target.closest('.bars button'); if (b) showBar(b); });
 document.addEventListener('focusin', e => { const b = e.target.closest?.('.bars button'); if (b) showBar(b); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('search' in f.dataset) search($('#q').value); else submit(f); });
-document.addEventListener('input', e => { const t = e.target; if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (t.id === 'nq') render(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pq') e.preventDefault(); });
+document.addEventListener('input', e => { const t = e.target; if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (t.id === 'nq' || t.id === 'pq') render(); });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'selB') openCh(+t.value, 0); else if (t.id === 'selC') openCh(UI.b, +t.value);

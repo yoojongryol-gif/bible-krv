@@ -101,3 +101,4 @@ summary{cursor:pointer;color:var(--dim);font-size:calc(14px*var(--fs));min-heigh
 .mon button b{font-size:calc(16px*var(--fc))}
 @media(max-width:759px){.wk .it{font-size:calc(12.5px*min(var(--fs),1.04));letter-spacing:-.03em}}
 @media(max-width:400px){#nav button{font-size:calc(13px*min(var(--fs),1.08))}}@media(max-width:350px){#nav button{font-size:12.5px}}
+.form>.full.btn2{white-space:normal}.past{display:grid;grid-auto-rows:max-content;gap:8px;background:var(--soft);border-radius:16px;padding:10px 12px;max-height:420px;overflow:auto}.past>button{display:grid;justify-items:start;text-align:start;white-space:normal;background:var(--card);border-radius:12px;padding:9px 14px;line-height:1.4}.past>button span{font-weight:600}
