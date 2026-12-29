@@ -99,15 +99,17 @@ const FORMS = {
 const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', dday: '디데이 저장', routine: '루틴 추가', study: '카드 추가' };
 function form(k, pre = 'f', date = ymd()) {
   const F = FORMS[k], ed = UI.edit?.k === k ? UI.edit.x : null;
-  const val = n => ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : '';
-  return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${F.f.map(([n, l, t, at = '', full]) => {
-    const id = `${pre}-${k}-${n}${ed ? '-' + ed.id : ''}`, v = UI.draft[id] ?? val(n);
+  const cp = !ed && UI.copy?.k === k ? UI.copy.x : null; // 복사한 상태: 내용은 채우고 날짜는 지금 고른 날로 둔다
+  const val = n => cp ? n === 'd' ? (pre === 'f' ? cp.d : date) : cp[n] ?? '' : ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : '';
+  return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${cp ? `<p class="full dim"><b>${esc(cp.title)}</b> 일정을 복사했습니다. 날짜나 내용을 바꿔 저장하면 새 일정이 하나 더 생깁니다.</p>` : ''}${F.f.map(([n, l, t, at = '', full]) => {
+    const id = cp ? `copy-${k}-${n}` : `${pre}-${k}-${n}${ed ? '-' + ed.id : ''}`, v = UI.draft[id] ?? val(n);
     const el = Array.isArray(t) ? `<select id="${id}" data-n="${n}">${t.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`
       : t === 'area' ? `<textarea id="${id}" data-n="${n}" ${at}>${esc(v)}</textarea>`
       : `<input id="${id}" data-n="${n}" type="${t}" ${at} value="${esc(v)}">`;
     return `<label class="${full ? 'full' : ''}">${l}${el}</label>`;
-  }).join('')}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : ''}</div></form>`;
+  }).join('')}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : cp ? '복사한 일정 추가' : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : cp ? btn('endCopy', '닫기') : ''}</div></form>`;
 }
+function endCopy() { UI.copy = null; Object.keys(UI.draft).filter(k => k.startsWith('copy-')).forEach(k => delete UI.draft[k]); }
 function submit(fm) {
   const k = fm.dataset.form, F = FORMS[k], x = {}; let bad = null;
   fm.querySelectorAll('[data-n]').forEach(e => {
@@ -119,17 +121,19 @@ function submit(fm) {
   if (bad) { bad.focus(); return toast(`${bad.closest('label').firstChild.textContent} 칸을 확인해 주세요.`); }
   if (k === 'event' && x.s && x.e && x.e < x.s) return toast('끝나는 시간이 시작보다 빠릅니다.');
   const ed = UI.edit?.k === k ? UI.edit.x : null, id = F.id ? F.id(x) : ed ? ed.id : uid();
+  const cp = !ed && UI.copy?.k === k;
+  if (cp && items(F.doc(x)).some(y => F.f.every(([n]) => (y[n] ?? '') === x[n]))) return toast('똑같은 일정이 이미 있습니다. 날짜나 내용을 바꿔 주세요.');
   fm.querySelectorAll('[data-n]').forEach(e => delete UI.draft[e.id]);
-  UI.edit = null; UI.addK = null;
+  UI.edit = null; if (cp) UI.copy.x = x; else UI.addK = null;
   if (k === 'diary' && !ed) { const old = items(F.doc(x)).find(y => y.id === id); if (old) x.text = old.text + '\n' + x.text; }
   if (ed && (F.doc(ed) !== F.doc(x) || ed.id !== id)) Store.patch(F.doc(ed), { i: { [ed.id]: null } });
   if (k === 'study' && !ed) { x.l = 0; x.due = ymd(); }
   Store.patch(F.doc(x), { i: { [id]: x } });
   if (x.d && k === 'ledger') UI.month = x.d.slice(0, 7);
-  toast('저장했습니다.');
+  toast(cp ? '추가했습니다. 날짜를 바꿔 또 추가할 수 있습니다.' : '저장했습니다.');
 }
 const find = (k, id, d) => items(FORMS[k].doc({ d: d || '0000-00-00' })).find(x => x.id === id);
-const acts = (k, x) => `${btn('edit', '고치기', 'link', `data-k="${k}" data-id="${esc(x.id)}" data-d="${esc(x.d || '')}"`)}${btn('del', '지우기', 'link danger', `data-k="${k}" data-id="${esc(x.id)}" data-d="${esc(x.d || '')}"`)}`;
+const acts = (k, x) => `${k === 'event' ? btn('copyEv', '복사', 'link', `data-id="${esc(x.id)}"`) : ''}${btn('edit', '고치기', 'link', `data-k="${k}" data-id="${esc(x.id)}" data-d="${esc(x.d || '')}"`)}${btn('del', '지우기', 'link danger', `data-k="${k}" data-id="${esc(x.id)}" data-d="${esc(x.d || '')}"`)}`;
 
 /* ---------- 소주제 자료 ---------- */
 const occurs = (e, d) => { if (d < e.d) return false; const a = toD(e.d), b = toD(d); return e.d === d || e.rep === '매일' || (e.rep === '매주' && a.getDay() === b.getDay()) || (e.rep === '매월' && a.getDate() === b.getDate()) || (e.rep === '매년' && e.d.slice(5) === d.slice(5)); };
@@ -167,7 +171,7 @@ const none = t => `<p class="dim">${t}</p>`;
 const chk = (a, label, d, data) => `<button class="chk" aria-pressed="${!!d}" data-a="${a}" ${data}><span>${label}</span></button>`;
 const chapRow = ([b, c]) => `<div class="item">${chk('readChk', refName(b, c), readMap()[b + '-' + c], `data-b="${b}" data-c="${c}"`)}${btn('openCh', '읽기', 'link', `data-b="${b}" data-c="${c}"`)}</div>`;
 const todoRow = (x, ed) => `<div class="item">${chk('todoChk', `${esc(x.title)} ${x.imp === '높음' ? '<i class="tag warm">중요</i>' : ''} ${x.due ? `<small class="${late(x) ? 'danger' : ''}">${late(x) ? gap(x.due, ymd()) + '일 지남' : kd(x.due)}</small>` : ''}`, x.done, `data-id="${x.id}"`)}${ed ? acts('todo', x) : ''}</div>`;
-const evRow = (e, d, ed) => `<div class="item"><p class="grow"><b>${e.s ? esc(e.s) + (e.e ? '~' + esc(e.e) : '') : '하루 종일'}</b> ${esc(e.title)}${e.place ? ` <small>${esc(e.place)}</small>` : ''}${d ? `<br><small>${kd(d)}${e.rep !== '없음' ? ', ' + e.rep : ''}</small>` : ''}</p>${ed ? acts('event', e) : ''}</div>`;
+const evRow = (e, d, ed) => `<div class="item ${ed ? 'ev' : ''}"><p class="grow"><b>${e.s ? esc(e.s) + (e.e ? '~' + esc(e.e) : '') : '하루 종일'}</b> ${esc(e.title)}${e.place ? ` <small>${esc(e.place)}</small>` : ''}${d ? `<br><small>${kd(d)}${e.rep !== '없음' ? ', ' + e.rep : ''}</small>` : ed && e.rep !== '없음' ? `<br><small>${e.rep} 반복</small>` : ''}</p>${ed ? acts('event', e) : ''}</div>`;
 const rtRow = (r, d) => chk('rtChk', `${esc(r.name)}${r.auto ? ' <small>기록하면 자동 체크</small>' : ''}`, r.done, `data-id="${r.id}" data-d="${d}"`);
 const barP = p => `<div class="bar"><i style="width:${Math.min(100, p)}%"></i></div>`;
 const pct = (a, b) => (a / b * 100).toFixed(1).replace('.0', '');
@@ -255,8 +259,8 @@ const calRow = {
 function dayPanel(d) {
   const D = calDay(d);
   return CAL().filter(shown).map(k => {
-    const l = D[k], open = UI.addK === k, ed = UI.edit?.k === k;
-    return card(`${badge(k)}${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : btn('addK', '+ 적기', 'link', `data-k="${k}"`));
+    const l = D[k], open = UI.addK === k || UI.copy?.k === k, ed = UI.edit?.k === k;
+    return card(`${badge(k)}${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : btn('addK', '+ 적기', 'link', `data-k="${k}"`));
   }).join('');
 }
 const md = d => kd(d).replace(/ \(.\)$/, '');
@@ -487,17 +491,19 @@ function route(r) { if (location.hash === '#' + r) return apply(); location.hash
 function apply() {
   const r = location.hash.slice(1) || 'today', [a, b] = r.split('-'), was = UI.tab + UI.topic;
   UI.tab = VIEW[a] ? a : 'today'; if (a === 'log' && TOPICS[b]) UI.topic = b;
-  if (was !== UI.tab + UI.topic) { UI.edit = null; if (!CALS[a]) UI.addK = null; stopTalk(); render(); scrollTo(0, 0); } else render();
+  if (was !== UI.tab + UI.topic) { UI.edit = null; endCopy(); if (!CALS[a]) UI.addK = null; stopTalk(); render(); scrollTo(0, 0); } else render();
 }
 const saveNote = n => Store.patch('note-' + uid(), { d: ymd(), ts: Date.now(), ...n });
 const A = {
   go: d => route(d.r), retry: () => render(), scope: d => { UI.scope = d.k; render(); },
   refresh, bar: () => {}, sv: d => { UI.sv = d.k; render(); }, sf: d => { UI.sf = d.k; render(); scrollTo(0, 0); }, calStat: () => { UI.sf = UI.cf; UI.sd = UI.cd; UI.sv = UI.cv === 'week' ? 'week' : 'month'; route('stat'); },
   sMove: d => { UI.sd = statR(+d.n)[0]; render(); },
-  cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; render(); }, cf: d => { UI.cf = d.k; UI.edit = UI.addK = null; render(); },
-  cd: d => { UI.cd = d.d; UI.edit = UI.addK = null; render(); },
-  cMove: d => { const n = +d.n; UI.edit = UI.addK = null; if (UI.cv === 'month') { const x = toD(UI.cd), l = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); UI.cd = ymd(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), l))); } else UI.cd = add(UI.cd, UI.cv === 'week' ? n * 7 : n); render(); },
-  addK: d => { UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector('[data-form]'); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
+  cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; render(); }, cf: d => { UI.cf = d.k; endCopy(); UI.edit = UI.addK = null; render(); },
+  cd: d => { UI.cd = d.d; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; render(); },
+  cMove: d => { const n = +d.n; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; if (UI.cv === 'month') { const x = toD(UI.cd), l = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); UI.cd = ymd(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), l))); } else UI.cd = add(UI.cd, UI.cv === 'week' ? n * 7 : n); render(); },
+  copyEv: d => { endCopy(); UI.edit = UI.addK = null; UI.copy = { k: 'event', x: find('event', d.id) }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
+  endCopy: () => { endCopy(); render(); },
+  addK: d => { endCopy(); UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector('[data-form]'); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
   calAdd: d => { Object.assign(UI, { cd: ymd(), cv: 'day', cf: d.k, addK: d.k }); route(home(d.k)); }, calTopic: d => { Object.assign(UI, { cd: ymd(), cv: 'month', cf: d.k, addK: null }); route(home(d.k)); },
   openCh: d => { UI.found = null; openCh(+d.b, +d.c); },
   readChk: d => { const k = d.b + '-' + d.c, was = readMap()[k]; Store.patch(readDoc(), { c: { [k]: was ? null : ymd() } }); toast(was ? '읽음 표시를 지웠습니다.' : refName(+d.b, +d.c) + ' 읽음'); },
@@ -525,7 +531,7 @@ const A = {
     fresh1(); UI.q.i++; if (UI.q.i >= UI.q.list.length) { UI.q = null; toast('오늘 암송을 마쳤습니다.'); } else if (mem()[cur().join('-')]?.l > 0) UI.stage = 4;
     Store.patch('mem', { v: { [k]: early ? { at: t } : { l, due: add(t, STEP[l]), at: t, ...(o?.on ? {} : { on: t }) } } }); scrollTo(0, 0);
   },
-  edit: d => { UI.edit = { k: d.k, x: find(d.k, d.id, d.d) }; render(); document.querySelector('[data-form]')?.scrollIntoView({ block: 'center' }); }, cancelEdit: () => { UI.edit = null; render(); },
+  edit: d => { endCopy(); UI.edit = { k: d.k, x: find(d.k, d.id, d.d) }; render(); document.querySelector('[data-form]')?.scrollIntoView({ block: 'center' }); }, cancelEdit: () => { UI.edit = null; render(); },
   del: d => { const x = find(d.k, d.id, d.d); if (!x) return; const { id, ...o } = x, doc = FORMS[d.k].doc(x); if (UI.edit?.x.id === id) UI.edit = null; Store.patch(doc, { i: { [id]: null } }); toast('지웠습니다.', () => Store.patch(doc, { i: { [id]: o } })); },
   undo: () => { const u = UI.undo; $('#toast').className = ''; if (u) u(); },
   todoChk: d => Store.patch('todo', { i: { [d.id]: { done: find('todo', d.id).done ? null : ymd() } } }),

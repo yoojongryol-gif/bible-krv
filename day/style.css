@@ -91,3 +91,4 @@ summary{cursor:pointer;color:var(--dim);font-size:14px;min-height:44px;display:f
 .wk .it .bd{margin:0;width:18px;height:18px;font-size:12px}.wk .it em{font-style:normal;overflow-wrap:anywhere;min-width:0;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.wk .dn em{text-decoration:line-through;color:var(--dim)}
 @media(min-width:760px){.wkc{padding:14px}.wk{padding:8px 6px;gap:8px}.wk .it{display:flex;text-align:start;padding:7px 8px;gap:6px;align-items:start;font-size:15px}.wk .it .bd{flex:none}.wk small{font-size:14px}}
 @media(max-width:400px){#nav button{font-size:13px;padding:6px 0;letter-spacing:-.02em}}
+@media(max-width:759px){.item.ev{flex-wrap:wrap;gap:0 4px;justify-content:flex-end}.item.ev p{flex:1 0 100%;padding-top:4px}}
