@@ -334,7 +334,6 @@ const home = k => CALS.health.includes(k) ? 'health' : 'cal'; // 소분류가 �
 const CAL = () => CALS[UI.tab] || CALS.cal;
 const shown = k => cf() ? cf() === k : k !== 'ledger' && k !== 'weight'; // 전체 보기에는 가계부를, 건강 달력에는 몸무게를 넣지 않는다
 const cf = () => UI.tab === 'health' ? '' : CAL().includes(UI.cf) ? UI.cf : '';
-const badge = k => `<i class="bd ${k}" aria-hidden="true">${{ read: '성', weight: '몸', exercise: '운', ledger: '가', event: '일', todo: '할', diary: '기', dday: 'D', routine: '루' }[k]}</i>`;
 const man = n => n >= 1e4 ? +(n / 1e4).toFixed(n < 1e6 ? 1 : 0) + '만' : n >= 1e3 ? +(n / 1e3).toFixed(1) + '천' : n + '';
 function calDay(d) {
   return { weight: items('weight').filter(x => x.d === d), exercise: items('ex-' + d.slice(0, 4)).filter(x => x.d === d), ledger: items('led-' + d.slice(0, 7)).filter(x => x.d === d), event: evs(d), todo: todos().filter(x => x.due ? x.due === d : x.done === d), diary: items('dia-' + d.slice(0, 7)).filter(x => x.d === d), dday: items('dday').filter(x => ddOn(x, d)) };
@@ -364,16 +363,16 @@ function dayPanel(d) {
   const D = calDay(d);
   return CAL().filter(shown).map(k => {
     const l = D[k], open = UI.addK === k || UI.copy?.k === k, ed = UI.edit?.k === k;
-    return card(`${badge(k)}${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy && !(k === 'event' && UI.paste) ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : `<span>${k === 'event' ? btn('pasteEv', '붙여 넣기', 'link', 'data-k="1"') : ''}${btn('addK', '+ 적기', 'link', `data-k="${k}"`)}</span>`);
+    return card(`${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy && !(k === 'event' && UI.paste) ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : `<span>${k === 'event' ? btn('pasteEv', '붙여 넣기', 'link', 'data-k="1"') : ''}${btn('addK', '+ 적기', 'link', `data-k="${k}"`)}</span>`);
   }).join('');
 }
 function exCard(d) { // 건강: 운동은 체크 한 번, 달마다 며칠 했는지 센다
   const R = monR(d), l = calDay(d).exercise.filter(x => !isCk(x)), open = UI.addK === 'exercise', ed = UI.edit?.k === 'exercise', n = exOn(R), q = exOn(monR(d, -1));
-  return card(`${badge('exercise')}운동`, '', `<p><span class="big">${n}일</span> <small>${+d.slice(5, 7)}월에 운동한 날${q ? `, 지난달 ${q}일` : ''}</small></p><div class="exck">${exRow(d)}</div>` + (l.length ? `<div>${l.map(calRow.exercise).join('')}</div>` : '') + (open || ed ? form('exercise', 'c' + d, d) + (ed ? '' : btn('addK', '닫기')) : '') + `<div class="row wrapr">${open || ed ? '' : btn('addK', '종목 적기', 'link', 'data-k="exercise"')}${btn('calStat', '통계', 'link', 'data-k="exercise"')}${btn('go', '전체 목록', 'link', 'data-r="log-exercise"')}</div>`);
+  return card(`운동`, '', `<p><span class="big">${n}일</span> <small>${+d.slice(5, 7)}월에 운동한 날${q ? `, 지난달 ${q}일` : ''}</small></p><div class="exck">${exRow(d)}</div>` + (l.length ? `<div>${l.map(calRow.exercise).join('')}</div>` : '') + (open || ed ? form('exercise', 'c' + d, d) + (ed ? '' : btn('addK', '닫기')) : '') + `<div class="row wrapr">${open || ed ? '' : btn('addK', '종목 적기', 'link', 'data-k="exercise"')}${btn('calStat', '통계', 'link', 'data-k="exercise"')}${btn('go', '전체 목록', 'link', 'data-r="log-exercise"')}</div>`);
 }
 function wtCard(d) { // 건강: 몸무게는 달력에 넣지 않고 한 달 그래프로 본다
   const R = monR(d), W = wts().filter(x => inR(x.d, R)), x = W.find(x => x.d === d), open = UI.addK === 'weight', ed = UI.edit?.k === 'weight', df = W.length > 1 ? W.at(-1).kg - W[0].kg : 0;
-  return card(`${badge('weight')}몸무게`, `${+d.slice(5, 7)}월`, (W.length ? `<p><span class="big">${W.at(-1).kg}kg</span> <small>${W.length > 1 ? `이달 처음보다 ${df > 0 ? '+' : ''}${df.toFixed(1)}kg` : md(W[0].d)}</small></p>${chart(W, R)}` : none('이 달에는 몸무게 기록이 없습니다.')) + (x && !ed ? `<div class="item"><p class="grow">${md(d)} <b>${x.kg}kg</b></p>${acts('weight', x)}</div>` : '') + (open || ed ? form('weight', 'c' + d, d) + (ed ? '' : btn('addK', '닫기')) : '') + `<div class="row wrapr">${btn('calStat', '통계', 'link', 'data-k="weight"')}${btn('go', '전체 목록', 'link', 'data-r="log-weight"')}</div>`, open || ed || x ? '' : btn('addK', '+ 적기', 'link', 'data-k="weight"'));
+  return card(`몸무게`, `${+d.slice(5, 7)}월`, (W.length ? `<p><span class="big">${W.at(-1).kg}kg</span> <small>${W.length > 1 ? `이달 처음보다 ${df > 0 ? '+' : ''}${df.toFixed(1)}kg` : md(W[0].d)}</small></p>${chart(W, R)}` : none('이 달에는 몸무게 기록이 없습니다.')) + (x && !ed ? `<div class="item"><p class="grow">${md(d)} <b>${x.kg}kg</b></p>${acts('weight', x)}</div>` : '') + (open || ed ? form('weight', 'c' + d, d) + (ed ? '' : btn('addK', '닫기')) : '') + `<div class="row wrapr">${btn('calStat', '통계', 'link', 'data-k="weight"')}${btn('go', '전체 목록', 'link', 'data-r="log-weight"')}</div>`, open || ed || x ? '' : btn('addK', '+ 적기', 'link', 'data-k="weight"'));
 }
 const md = d => kd(d).replace(/ \(.\)$/, '');
 const span7 = a => { const b = add(a, 6); return `${md(a)} ~ ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) + '일' : md(b)}`; };
@@ -392,7 +391,7 @@ function vCal() {
   }
   if (v === 'week') body = `<section class="card wkc" data-slide>${days(R).map(x => { // 하루가 세로 한 칸, 기록은 그 아래로 쌓는다
     const C = calDay(x), has = on1.filter(k => C[k].length);
-    return `<button class="wk ${x === t ? 'now' : ''}" data-a="cd" data-d="${x}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><span class="${red(x)}">${DOW[toD(x).getDay()]}<b>${+x.slice(8)}</b></span>${hol(x) ? `<small class="sun">${hol(x)}</small>` : ''}${has.map(k => C[k].map(y => `<span class="it ${k} ${k === 'todo' && y.done ? 'dn' : ''}">${badge(k)}<em>${esc(wkText[k](y))}</em></span>`).join('')).join('')}</button>`;
+    return `<button class="wk ${x === t ? 'now' : ''}" data-a="cd" data-d="${x}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><span class="${red(x)}">${DOW[toD(x).getDay()]}<b>${+x.slice(8)}</b></span>${hol(x) ? `<small class="sun">${hol(x)}</small>` : ''}${has.map(k => C[k].map(y => `<span class="it ${k} ${k === 'todo' && y.done ? 'dn' : ''}"><em>${esc(wkText[k](y))}</em></span>`).join('')).join('')}</button>`;
   }).join('')}</section>`;
   let tot = '';
   if (v !== 'day') {
@@ -401,7 +400,7 @@ function vCal() {
   }
   return `<div class="stack"><div class="row sp"><h1>${H ? '건강' : '다이어리'}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>
   <div class="row sp slh">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
-  ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${badge(k)}${TOPICS[k]}</button>`).join('')}${['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
+  ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${TOPICS[k]}</button>`).join('')}${['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
   ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
 }
 
