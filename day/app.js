@@ -385,12 +385,12 @@ function vCal() {
   let body = '';
   if (v === 'month') {
     const s = add(first, -toD(first).getDay()), n = Math.ceil((gap(s, last) + 1) / 7) * 7;
-    body = `<section class="card cal"><div class="mon">${[...DOW].map((x, i) => `<b class="${i ? '' : 'sun'}">${x}</b>`).join('')}${Array.from({ length: n }, (_, i) => add(s, i)).map(x => {
+    body = `<section class="card cal" data-slide><div class="mon">${[...DOW].map((x, i) => `<b class="${i ? '' : 'sun'}">${x}</b>`).join('')}${Array.from({ length: n }, (_, i) => add(s, i)).map(x => {
       const C = calDay(x), has = on1.filter(k => C[k].length);
       return `<button data-a="cd" data-d="${x}" class="${x.slice(0, 7) !== d.slice(0, 7) ? 'out' : ''} ${x === t ? 'now' : ''} ${red(x)}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><b>${+x.slice(8)}</b>${(l => l.slice(0, l.length > 4 ? 3 : 4).map(([k, s, dn]) => `<i class="tt ${k} ${dn ? 'dn' : ''}">${esc(s)}</i>`).join('') + (l.length > 4 ? `<small>+${l.length - 3}</small>` : ''))(has.flatMap(k => moText(k, C[k])))}</button>`;
     }).join('')}</div>${(l => l.length ? `<p class="hol">${l.map(([x, n]) => `<span><b>${+x.slice(8)}일</b> ${n}</span>`).join('')}</p>` : '')(Object.entries(hols(y)).filter(([x]) => inR(x, R)))}</section>`;
   }
-  if (v === 'week') body = `<section class="card wkc">${days(R).map(x => { // 하루가 세로 한 칸, 기록은 그 아래로 쌓는다
+  if (v === 'week') body = `<section class="card wkc" data-slide>${days(R).map(x => { // 하루가 세로 한 칸, 기록은 그 아래로 쌓는다
     const C = calDay(x), has = on1.filter(k => C[k].length);
     return `<button class="wk ${x === t ? 'now' : ''}" data-a="cd" data-d="${x}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><span class="${red(x)}">${DOW[toD(x).getDay()]}<b>${+x.slice(8)}</b></span>${hol(x) ? `<small class="sun">${hol(x)}</small>` : ''}${has.map(k => C[k].map(y => `<span class="it ${k} ${k === 'todo' && y.done ? 'dn' : ''}">${badge(k)}<em>${esc(wkText[k](y))}</em></span>`).join('')).join('')}</button>`;
   }).join('')}</section>`;
@@ -400,9 +400,9 @@ function vCal() {
     if (F === 'ledger') { const L = [...new Set(R.map(x => x.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)); tot = two([['지출', won(sum(L, '지출')), `${L.length}건`], ['수입', won(sum(L, '수입')), '']]); }
   }
   return `<div class="stack"><div class="row sp"><h1>${H ? '건강' : '다이어리'}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>
-  <div class="row sp">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
-  ${H ? exCard(d) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${badge(k)}${TOPICS[k]}</button>`).join('')}${['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
-  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid">${dayPanel(d)}</div>${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
+  <div class="row sp slh">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
+  ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${badge(k)}${TOPICS[k]}</button>`).join('')}${['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
+  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
 }
 
 /* ---------- 통계 ---------- */
@@ -638,7 +638,7 @@ const A = {
   sMove: d => { UI.sd = statR(+d.n)[0]; render(); },
   cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; render(); }, cf: d => { UI.cf = d.k; endCopy(); UI.edit = UI.addK = null; render(); },
   cd: d => { UI.cd = d.d; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; render(); },
-  cMove: d => { const n = +d.n; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; if (UI.cv === 'month') { const x = toD(UI.cd), l = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); UI.cd = ymd(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), l))); } else UI.cd = add(UI.cd, UI.cv === 'week' ? n * 7 : n); render(); },
+  cMove: d => { slideIn(+d.n); const n = +d.n; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; if (UI.cv === 'month') { const x = toD(UI.cd), l = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); UI.cd = ymd(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), l))); } else UI.cd = add(UI.cd, UI.cv === 'week' ? n * 7 : n); render(); },
   copyEv: d => { endCopy(); UI.edit = UI.addK = null; UI.copy = { k: 'event', x: find('event', d.id) }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
   pick1: () => { UI.pick = !UI.pick; delete UI.draft.pq; render(); },
   load: d => { endCopy(); UI.pick = false; delete UI.draft.pq; UI.edit = UI.addK = null; UI.copy = { k: 'event', load: true, x: { ...find('event', d.id), rep: '없음' } }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
@@ -700,6 +700,29 @@ const A = {
   copyAll: () => copy(dump()), copyWeek: () => copy(weekText()), saveFile, paste: () => restore($('#s-paste').value), noTip: () => { UI.noTip = true; render(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset); if (b?.dataset.a === 'bar') showBar(b); });
+// 달력 밀어서 넘기기: 손가락을 따라 움직이고, 충분히 밀면 앞뒤 기간으로 바뀐다. 위아래 스크롤은 브라우저가 맡는다(touch-action: pan-y)
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const slides = () => document.querySelectorAll('#view [data-slide]');
+const slideIn = n => requestAnimationFrame(() => { if (!calm()) slides().forEach(e => e.animate?.([{ transform: `translateX(${n * 45}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' })); });
+let sw = null, swEnd = 0;
+document.addEventListener('pointerdown', e => {
+  sw = null; const z = e.target.closest?.('[data-slide],.slh'); if (!z || e.pointerType === 'mouse' || !e.isPrimary || e.clientX < 20) return; // 왼쪽 끝은 아이폰의 뒤로 가기 자리
+  if (e.target.closest('input,textarea,select,svg.chart') || (UI.cv === 'day' && document.querySelector('#view [data-form],#view .paste'))) return; // 적는 중에는 넘기지 않는다
+  sw = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, on: false };
+});
+document.addEventListener('pointermove', e => {
+  if (!sw || e.pointerId !== sw.id) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return sw = null; if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return; sw.on = true; }
+  sw.dx = dx; slides().forEach(s => { s.style.transform = `translateX(${dx}px)`; s.style.opacity = Math.max(.35, 1 - Math.abs(dx) / innerWidth); });
+});
+function swipeEnd(e) {
+  const s = sw; if (!s || e.pointerId !== s.id) return; sw = null; if (!s.on) return; swEnd = Date.now();
+  const l = [...slides()], far = Math.abs(s.dx), go = e.type === 'pointerup' && (far > Math.min(90, innerWidth * .2) || (far > 24 && far / Math.max(1, e.timeStamp - s.t) > .4));
+  if (go) return A.cMove({ n: s.dx < 0 ? 1 : -1 });
+  l.forEach(x => { const f = x.style.transform; x.style.transform = x.style.opacity = ''; if (!calm()) x.animate?.([{ transform: f }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }); });
+}
+document.addEventListener('pointerup', swipeEnd); document.addEventListener('pointercancel', swipeEnd);
+document.addEventListener('click', e => { if (Date.now() - swEnd < 350 && e.target.closest('[data-slide],.slh')) { e.stopPropagation(); e.preventDefault(); } }, true); // 민 다음 날짜가 눌리지 않게
 function showBar(b) { const p = b.closest('.plot'); p.querySelector('.cap').textContent = b.dataset.t; p.querySelectorAll('.bars .on').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
 document.addEventListener('pointerover', e => { const b = e.pointerType === 'mouse' && e.target.closest('.bars button'); if (b) showBar(b); });
 document.addEventListener('focusin', e => { const b = e.target.closest?.('.bars button'); if (b) showBar(b); });
