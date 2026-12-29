@@ -21,7 +21,7 @@ const ICON = { today: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', bible: 'M5 4h11a3 3 0 0 1
 const GROUP = { 성경: ['read', 'mem', 'note'], 다이어리: ['dday', 'event', 'todo', 'diary', 'routine', 'study'], 건강: ['exercise', 'weight'] };
 const TOPICS = { weight: '몸무게', exercise: '운동', ledger: '가계부', event: '일정', todo: '할일', diary: '일기', dday: '디데이', routine: '루틴', study: '공부' };
 const HOME = { read: '성경 1독', mem: '계시록 암송', note: '묵상 기록', weight: '몸무게', exercise: '운동', dday: '디데이', event: '일정', todo: '할일', routine: '루틴', diary: '일기', study: '공부' };
-const set = () => ({ goal: '2027-12-31', order: 'ot', per: 3, rate: 0.9, font: 19, hide: {}, ...Store.get('settings') });
+const set = () => ({ goal: '2027-12-31', order: 'ot', per: 3, rate: 0.9, font: 19, fs: 1, hide: {}, ...Store.get('settings') });
 const on = k => !set().hide[k];
 const UI = { tab: 'today', topic: 'routine', sv: 'month', sd: ymd(), sf: '', cd: ymd(), cv: 'month', cf: '', addK: null, scope: 'day', month: ymd().slice(0, 7), b: 65, c: 0, sel: [], stage: 1, hide: 1, q: null, edit: null, draft: {}, open: new Set() };
 
@@ -429,10 +429,13 @@ const LOG = {
   study: () => { const d = dues(), x = d.find(y => y.id === UI.card) || d[0]; return (x ? `<div class="quote stack" style="gap:8px"><small>오늘 볼 카드 ${d.length}장</small><h3>${esc(x.q)}</h3>${UI.flip === x.id ? `<p style="white-space:pre-wrap">${esc(x.a)}</p><div class="row">${btn('stu', '아직', 'btn2 grow', `data-id="${x.id}" data-n="0"`)}${btn('stu', '알아요', 'btn grow', `data-id="${x.id}" data-n="1"`)}</div>` : btn('flip', '답 보기', 'btn', `data-id="${x.id}"`)}</div>` : none('오늘 볼 카드가 없습니다.')) + form('study') + items('study').map(y => `<div class="item"><p class="grow">${esc(y.q)}<br><small>다음 복습 ${kd(y.due)}</small></p>${acts('study', y)}</div>`).join(''); }
 };
 const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div><section class="card">${LOG[k]()}</section></div>`; };
+const SIZES = [[0.9, '작게'], [1, '보통'], [1.15, '크게'], [1.3, '더 크게'], [1.45, '최대']];
 function vSet() {
   const s = set();
   return `<div class="stack"><div class="row sp"><h1>설정</h1></div>
-  ${window.PWA ? `<section class="card"><h2>앱 새로고침 <small>지금 버전 ${window.PWA.v}</small></h2><small>누르면 최신 화면을 받아 옵니다. 적어 둔 기록은 그대로 남습니다.</small>${btn('refresh', '새로고침', 'btn')}</section>` : ''}<div class="grid">
+  ${window.PWA ? `<section class="card"><h2>앱 새로고침 <small>지금 버전 ${window.PWA.v}</small></h2><small>누르면 최신 화면을 받아 옵니다. 적어 둔 기록은 그대로 남습니다.</small>${btn('refresh', '새로고침', 'btn')}</section>` : ''}
+  <section class="card"><h2>글자 크기</h2><div class="sizes">${SIZES.map(([n, l]) => `<button data-a="fs" data-n="${n}" aria-pressed="${s.fs === n}"><b style="--z:${Math.round(17 * n)}px">가</b><span>${l}</span></button>`).join('')}</div><small>누르면 바로 바뀝니다. 성경 본문은 성경 화면의 가+, 가−로 따로 조절합니다.</small></section>
+  <div class="grid">
   <section class="card"><h2>첫 화면에 보일 소주제</h2><small>체크를 풀어도 기록은 지워지지 않습니다.</small>${Object.entries(GROUP).map(([g, ks]) => `<h3>${g}</h3><div>${ks.map(k => chk('topic', HOME[k], on(k), `data-k="${k}"`)).join('')}</div>`).join('')}</section>
   <div class="stack"><section class="card"><h2>성경 1독</h2><label>마칠 날짜<input id="s-goal" type="date" data-set="goal" min="${ymd()}" value="${s.goal}"></label><label>읽는 순서<select id="s-order" data-set="order"><option value="ot" ${s.order === 'ot' ? 'selected' : ''}>구약부터</option><option value="nt" ${s.order === 'nt' ? 'selected' : ''}>신약부터</option></select></label><small>지금 분량은 하루 ${reading().quota}장입니다. 밀리면 남은 날에 맞춰 다시 나눕니다.</small>${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
   <section class="card"><h2>암송과 듣기</h2><label>하루 새 구절<select id="s-per" data-set="per">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option value="${n}" ${n === s.per ? 'selected' : ''}>${n}절</option>`).join('')}</select></label><label>읽어 주는 빠르기<select id="s-rate" data-set="rate">${[[0.7, '느리게'], [0.9, '보통'], [1.1, '조금 빠르게'], [1.3, '빠르게']].map(([n, l]) => `<option value="${n}" ${n === s.rate ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
@@ -473,6 +476,7 @@ function top() {
 const VIEW = { today: vToday, bible: vBible, memorize: vMem, notes: vNotes, log: vLog, cal: vCal, health: vCal, stat: vStat, manage: vSet };
 function render() {
   const a = document.activeElement, id = a && a.id, ss = id && a.selectionStart;
+  document.documentElement.style.setProperty('--fs', set().fs); document.documentElement.classList.toggle('big-text', set().fs > 1.1);
   top(); $('#view').innerHTML = VIEW[UI.tab]();
   $('#nav').innerHTML = [['today', '오늘'], ['bible', '성경'], ['cal', '다이어리'], ['health', '건강'], ['stat', '통계'], ['manage', '설정']].map(([k, l]) => `<button data-a="go" data-r="${k}" ${UI.tab === k || (UI.tab === 'log' && home(UI.topic) === k) || (k === 'bible' && /^(memorize|notes)$/.test(UI.tab)) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${l}</button>`).join('');
   if (id) { const e = document.getElementById(id); if (e && e !== document.activeElement) { e.focus({ preventScroll: true }); try { e.setSelectionRange(ss, ss); } catch (x) {} } }
@@ -509,6 +513,7 @@ const A = {
   readChk: d => { const k = d.b + '-' + d.c, was = readMap()[k]; Store.patch(readDoc(), { c: { [k]: was ? null : ymd() } }); toast(was ? '읽음 표시를 지웠습니다.' : refName(+d.b, +d.c) + ' 읽음'); },
   step: d => { const i = CH.findIndex(x => x[0] === UI.b && x[1] === UI.c) + +d.n; CH[i] ? openCh(...CH[i]) : toast('마지막입니다.'); },
   pick: d => { const v = +d.v, s = UI.sel; UI.sel = s.includes(v) ? s.filter(x => x !== v) : [...s, v].sort((a, b) => a - b); render(); }, unpick: () => { UI.sel = []; render(); },
+  fs: d => { Store.patch('settings', { fs: +d.n }); render(); },
   font: d => Store.patch('settings', { font: Math.max(15, Math.min(30, set().font + d.n * 2)) }),
   hear: () => talk(cache[UI.b][UI.c].map((text, i) => ({ text, key: i + 1 })).filter(x => !isGap(x.text))), stop: () => { stopTalk(); render(); },
   closeFound: () => { UI.found = null; render(); },
