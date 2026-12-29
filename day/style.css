@@ -109,3 +109,5 @@ summary{cursor:pointer;color:var(--dim);font-size:calc(14px*var(--fs));min-heigh
 .tt.ck{justify-self:center;width:28px;height:28px;padding:0;border-radius:50%;font-size:16px;font-weight:800;line-height:28px;display:block;background:color-mix(in srgb,var(--c) 34%,var(--card))}
 .exck .chk{background:var(--soft);border:0;border-radius:16px;padding:12px 14px;min-height:56px;font-weight:700}.exck .chk[aria-pressed=true] span{color:var(--ink)}
 .wrapr{flex-wrap:wrap;margin:0 -8px}.exck .chk::before{background:var(--card);display:grid;place-items:center}.exck .chk[aria-pressed=true]::before{content:"✓";color:#fff;font-size:17px;font-weight:800;line-height:1;background:var(--actbg);border-color:var(--actbg);box-shadow:none}
+.paste textarea{min-height:130px}.paste .item .chk{align-items:flex-start;padding:4px 0}.paste .chk[aria-pressed=true] span{color:var(--ink)}.paste .chk[aria-pressed=false] span{opacity:.6}.paste .btn{white-space:normal}
+#toast{width:max-content}#toast button{flex:none;padding:0 12px}

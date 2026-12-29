@@ -23,7 +23,7 @@ const TOPICS = { weight: '몸무게', exercise: '운동', ledger: '가계부', e
 const HOME = { read: '성경 1독', mem: '계시록 암송', note: '묵상 기록', weight: '몸무게', exercise: '운동', dday: '디데이', event: '일정', todo: '할일', routine: '루틴', diary: '일기', study: '공부' };
 const set = () => ({ goal: '2027-12-31', order: 'ot', per: 3, rate: 0.9, font: 19, fs: 1, hide: {}, ...Store.get('settings') });
 const on = k => !set().hide[k];
-const UI = { tab: 'today', topic: 'routine', sv: 'month', sd: ymd(), sf: '', cd: ymd(), cv: 'month', cf: '', addK: null, scope: 'day', month: ymd().slice(0, 7), b: 65, c: 0, sel: [], stage: 1, hide: 1, q: null, edit: null, draft: {}, open: new Set() };
+const UI = { tab: 'today', topic: 'routine', sv: 'month', sd: ymd(), sf: '', cd: ymd(), cv: 'month', cf: '', addK: null, ptOff: {}, scope: 'day', month: ymd().slice(0, 7), b: 65, c: 0, sel: [], stage: 1, hide: 1, q: null, edit: null, draft: {}, open: new Set() };
 
 /* ---------- 성경 ---------- */
 const cache = {};
@@ -100,13 +100,102 @@ const FORMS = {
 };
 const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', dday: '디데이 저장', routine: '루틴 추가', study: '카드 추가' };
 function pastPick() { // 전에 적은 일정: 같은 일정은 한 번만, 최근 것부터
-  if (!UI.pick) return btn('pick1', '지난 일정 불러오기', 'btn2 full');
+  if (!UI.pick) return btn('pick1', '지난 일정 불러오기', 'btn2 full') + (UI.copy ? '' : btn('pasteEv', '복사한 글 붙여 넣기', 'btn2 full'));
   const q = (UI.draft.pq || '').trim(), seen = new Set(), t = ymd();
   const l = items('event').sort((x, y) => (x.d > t) - (y.d > t) || (x.d > t ? x.d.localeCompare(y.d) : y.d.localeCompare(x.d))).filter(e => { const key = [e.title, e.s, e.e, e.place].join('|'); return !seen.has(key) && seen.add(key); });
   const f = l.filter(e => !q || (e.title + ' ' + (e.place || '')).includes(q));
   return `<div class="full past"><div class="row sp"><b>지난 일정</b>${btn('pick1', '접기', 'link')}</div>${l.length > 6 ? `<input id="pq" type="search" placeholder="제목이나 장소로 찾기" aria-label="지난 일정 찾기" value="${esc(UI.draft.pq || '')}">` : ''}${f.slice(0, 12).map(e => `<button type="button" data-a="load" data-id="${esc(e.id)}"><span>${esc(e.title)}</span><small>${[md(e.d), e.s && e.s + (e.e ? '~' + e.e : ''), esc(e.place || '')].filter(Boolean).join(', ')}</small></button>`).join('') || none(l.length ? '찾는 일정이 없습니다.' : '아직 적은 일정이 없습니다.')}${f.length > 12 ? '<small>최근 12개만 보입니다. 제목으로 찾아 보세요.</small>' : ''}</div>`;
 }
+/* ---------- 복사한 일정 글 읽기: 글에서 날짜, 시간, 장소, 제목을 찾아 일정으로 나눈다 ---------- */
+function readEvents(text, base, pick) { // base: 오늘, pick: 글에 날짜가 없을 때 쓸 날
+  const out = [], ok = (y, m, d) => { const x = new Date(y, m - 1, d); return x.getMonth() === m - 1 && x.getDate() === d ? ymd(x) : null; };
+  let today = base, cur = null, last = null, head = '', lab = false;
+  const near = (m, d, w) => { // 연도가 없으면 가까운 앞날. 요일이 적혀 있으면 요일이 맞는 해를 먼저 고른다
+    const y = +today.slice(0, 4), l = [y, y + 1, y - 1].map(k => ok(k, m, d)).filter(Boolean), fit = l.filter(x => Math.abs(gap(today, x)) < 370 && DOW[toD(x).getDay()] === w);
+    return (w && fit[0]) || l.find(x => gap(today, x) >= -60) || l[0] || null;
+  };
+  const W = '(?:\\s*[(\\[]?\\s*([일월화수목금토])(?:요일)?\\s*[)\\]]|\\s*([일월화수목금토])요일)?';
+  function date(s) { // [날짜들, 남은 글, 반복, 요일이 다른지]
+    let m, d, w;
+    const cut = (x = '') => s.slice(0, m.index) + ' ' + x + s.slice(m.index + m[0].length), bad = () => !!w && DOW[toD(d).getDay()] !== w;
+    if (m = s.match(/매주\s*([일월화수목금토])(?:요일)?(?![가-힣])/)) { d = today; while (DOW[toD(d).getDay()] !== m[1]) d = add(d, 1); return [[d], cut(), '매주']; }
+    if (m = s.match(/매월\s*(\d{1,2})\s*일/)) { const y = toD(today); for (let i = 0; i < 13; i++) { const f = new Date(y.getFullYear(), y.getMonth() + i, 1); d = ok(f.getFullYear(), f.getMonth() + 1, +m[1]); if (d && d >= today) return [[d], cut(), '매월']; } return null; }
+    const yr = s.match(/매년\s*/); if (yr) s = s.replace(yr[0], '');
+    const forms = [
+      [new RegExp('(20\\d\\d|(?<!\\d)\\d\\d)\\s*(?:년|[.\\-/])\\s*(\\d{1,2})\\s*(?:월|[.\\-/])\\s*(\\d{1,2})(?!\\d)\\s*(?:일|\\.)?' + W), x => { w = x[4] || x[5]; return ok(+x[1] < 100 ? 2000 + +x[1] : +x[1], +x[2], +x[3]); }],
+      [new RegExp('(?<!\\d)(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일?(?!\\d)' + W), x => { w = x[3] || x[4]; return near(+x[1], +x[2], w); }],
+      [new RegExp('(?<![\\d/.:])(\\d{1,2})\\s*/\\s*(\\d{1,2})(?![\\d/])' + W), x => { w = x[3] || x[4]; return near(+x[1], +x[2], w); }],
+      [new RegExp('^[^\\d가-힣]*(\\d{1,2})\\s*[.\\-]\\s*(\\d{1,2})(?!\\d)\\.?' + W), x => { w = x[3] || x[4]; return near(+x[1], +x[2], w); }],
+      [new RegExp('(?<!월\\s*|\\d)(\\d{1,2})\\s*일(?!\\s*(?:동안|간|차|째|정|곱|치))' + W), x => { w = x[2] || x[3]; const a = toD(cur || today), D = +x[1]; let r = ok(a.getFullYear(), a.getMonth() + 1, D); if (!cur && (!r || r < today)) { const f = new Date(a.getFullYear(), a.getMonth() + 1, 1); r = ok(f.getFullYear(), f.getMonth() + 1, D); } return r; }],
+      [/(오늘|내일모레|내일|모레|글피)/, x => add(today, { 오늘: 0, 내일: 1, 모레: 2, 내일모레: 2, 글피: 3 }[x[1]])],
+      [/(이번\s*주|다음\s*주|다다음\s*주|담\s*주)\s*([일월화수목금토])(?:요일)?(?![가-힣])/, x => { const a = toD(today).getDay(), k = x[1].replace(/\s/g, ''), n = { 이번주: 0, 다음주: 1, 담주: 1, 다다음주: 2 }[k]; return add(today, -((a + 6) % 7) + n * 7 + (DOW.indexOf(x[2]) + 6) % 7); }],
+      [new RegExp('(?<![가-힣])([일월화수목금토])요일'), x => { let r = today; while (DOW[toD(r).getDay()] !== x[1]) r = add(r, 1); return r; }]
+    ];
+    for (const [re, f] of forms) {
+      m = s.match(re); if (!m) continue; w = null; d = f(m); if (!d) continue;
+      let rest = cut('\u0001'), l = [d], flag = bad(), z;
+      const r2 = rest.match(new RegExp('\\u0001\\s*[~\\-–—∼〜]\\s*(?:(?:(\\d{4})\\s*[.\\-/년]\\s*)?(\\d{1,2})\\s*[.\\-/월]\\s*)?(\\d{1,2})(?!\\s*[:시\\d])\\s*(?:일|\\.)?' + W));
+      if (r2) { const a = toD(d); z = ok(+(r2[1] || a.getFullYear()), +(r2[2] || a.getMonth() + 1), +r2[3]); if (z && z < d && !r2[1]) z = ok(a.getFullYear() + 1, +(r2[2] || 1), +r2[3]); if (z && z > d && gap(d, z) <= 31) { l = days([d, z]); rest = rest.replace(r2[0], '\u0001'); } }
+      return [l, rest.replace(/\u0001\s*까지/, ' 마감 ').replace('\u0001', ' '), yr ? '매년' : '없음', flag];
+    }
+    return null;
+  }
+  function time(s) { // [시작, 끝, 남은 글]
+    const A = '(오전|오후|아침|저녁|밤|새벽|낮|점심|AM|PM|am|pm)?\\s*', T = A + '(?:(\\d{1,2})\\s*:\\s*(\\d{2})|(\\d{1,2})\\s*시(?!간)(?:\\s*(\\d{1,2})\\s*분|\\s*(반))?)\\s*(AM|PM|am|pm)?';
+    const one = (g, h0) => { let ap = g[0] || g[6] || '', h = +(g[1] ?? g[3]), n = g[1] != null ? +g[2] : g[4] ? +g[4] : g[5] ? 30 : 0; if (h > 24 || n > 59) return null;
+      const pm = /오후|저녁|밤|낮|점심|pm/i.test(ap), am = /오전|아침|새벽|am/i.test(ap);
+      if (pm && h < 12 && !(/낮|점심/.test(ap) && h > 9)) h += 12; else if (/밤/.test(ap) && h === 12) h = 0; else if (am && h === 12) h = 0;
+      else if (!ap && h0 != null && h < 12 && h * 60 + n < h0) h += 12; else if (!ap && h0 == null && g[1] == null && h >= 1 && h <= 6) h += 12; // "3시"는 오후로 본다
+      return h === 24 ? null : p2(h) + ':' + p2(n); };
+    const m = s.match(new RegExp(T + '(?:\\s*(?:부터)?\\s*[~\\-–—∼〜]\\s*' + T + '|\\s*부터\\s*' + T + ')?')); if (!m) return ['', '', s];
+    const a = one(m.slice(1, 8)); if (!a) return ['', '', s];
+    const g = m[9] != null || m[11] != null ? m.slice(8, 15) : m[16] != null || m[18] != null ? m.slice(15, 22) : null, e = g ? one(g, +a.slice(0, 2) * 60 + +a.slice(3)) || '' : '';
+    return [a, e > a ? e : '', s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length).replace(/^\s*(까지|부터|에)(?![가-힣])/, '')];
+  }
+  const tidy = s => s.replace(/\(\s*\)|\[\s*\]/g, ' ').replace(/^[\s\-–—~•·●○■□▶▷★☆※*✔✓✅📅📌🗓️⏰📍:,.|/)\]]+|[\s\-–—~:,|/(\[]+$/gu, '').replace(/^(?:\d{1,2}[.)]\s+|에\s+|은\s+|는\s+)/, '').replace(/^마감\s+(.+)$/, '$1 마감').replace(/(?:(?:이|가)\s+|\s+)(있어요|있습니다|있음|있어)[.!~]*$/, '').replace(/\s*(입니다|이에요|예요)[.!~]*$/, '').replace(/\s+/g, ' ').trim();
+  const push = (l, x) => { last = l.map(d => ({ title: '', s: '', e: '', rep: '없음', place: '', ...x, d })); out.push(...last); };
+  for (let s of text.replace(/\r/g, '').split('\n')) {
+    s = s.trim(); if (!s) { if (!lab) head = ''; continue; }
+    let m;
+    if ((m = s.match(/^-{3,}\s*(.+?)\s*-{3,}$/)) || (m = s.match(/^(20\d\d년 \d{1,2}월 \d{1,2}일 [일월화수목금토]요일)$/) && /\[(오전|오후) \d/.test(text) ? [0, s] : null)) { const d = date(m[1]); if (d) { today = d[0][0]; cur = null; } continue; } // 카카오톡 날짜 줄
+    s = s.replace(/^\[[^\]]{1,20}\]\s*\[(?:오전|오후)\s*\d{1,2}:\d{2}\]\s*/, ''); // 카카오톡 보낸 사람과 시각
+    if (m = s.match(/^(20\d\d)[.년]\s*(\d{1,2})[.월]\s*(\d{1,2})[.일]?\s*(?:오전|오후)\s*\d{1,2}:\d{2},\s*[^:]{1,20}\s:\s*(.*)$/)) { today = ok(+m[1], +m[2], +m[3]) || today; s = m[4]; }
+    const L = s.match(/^[^가-힣\w]*(일\s*시|날\s*짜|일\s*자|시\s*간|장\s*소|위\s*치|제\s*목|행사명|모임명|일정명?|내\s*용|안\s*건|주\s*제|준비물|참석자?|문의|비고|회비)\s*[:：]\s*(.*)$/), k = L && L[1].replace(/\s/g, '');
+    if (L) {
+      lab = true; const v = L[2].trim();
+      if (/일시|날짜|일자/.test(k)) { const d = date(v), t = time(d ? d[1] : v); if (d) { cur = null; push(d[0], { s: t[0], e: t[1], rep: d[2], bad: d[3], title: head || tidy(t[2]) }); head = ''; } }
+      else if (k === '시간') { const t = time(v); if (last) last.forEach(x => { x.s = t[0]; x.e = t[1]; }); }
+      else if (/장소|위치/.test(k)) { if (last) last.forEach(x => x.place = v); }
+      else if (/제목|행사명|모임명|일정/.test(k)) { const d = date(v); if (d) { const t = time(d[1]); push(d[0], { s: t[0], e: t[1], rep: d[2], bad: d[3], title: tidy(t[2]) }); } else if (last && !last[0].title) last.forEach(x => x.title = tidy(v)); else { head = tidy(v); } }
+      else if (/내용|안건|주제/.test(k) && last && !last[0].title) last.forEach(x => x.title = tidy(v));
+      continue;
+    }
+    const d = date(s), t = time(d ? d[1] : s); let rest = t[2], place = '';
+    if (m = rest.match(/(?:장소\s*[:：]?\s*|@\s*|📍\s*)([^,()]+)/)) { place = m[1].trim(); rest = rest.replace(m[0], ' '); }
+    const title = tidy(rest);
+    if (d) {
+      const x = { s: t[0], e: t[1], rep: d[2], bad: d[3], place };
+      if (title) { push(d[0], { ...x, title }); cur = null; head = ''; if (d[0].length === 1) cur = null; }
+      else if (head) { push(d[0], { ...x, title: head }); head = ''; cur = null; }
+      else { cur = d[0][0]; last = null; if (t[0] || d[0].length > 1) { push(d[0], x); cur = null; } else cur = d[0][0]; }
+    } else if (last && !last[0].title && title) { last.forEach(x => { x.title = title; if (t[0] && !x.s) { x.s = t[0]; x.e = t[1]; } if (place) x.place = place; }); }
+    else if (cur && title) { const c = cur; push([c], { s: t[0], e: t[1], place, title }); }
+    else if (t[0] && title) push([pick], { s: t[0], e: t[1], place, title, no: true });
+    else if (title && !lab) head = title.replace(/^\[(.*)\]$/, '$1');
+    else if (t[0] && last) last.forEach(x => { if (!x.s) { x.s = t[0]; x.e = t[1]; } });
+  }
+  if (!out.length && head) push([pick], { title: head, no: true });
+  return out.map(x => ({ ...x, title: x.title || '제목 없는 일정' }));
+}
+const pasteList = d => { try { return readEvents(UI.draft.pt || '', ymd(), d).slice(0, 60).map(x => ({ ...x, dup: items('event').some(y => y.title === x.title && y.d === x.d && (y.s || '') === x.s) })); } catch (e) { return []; } }; // 오래된 아이폰에서 읽지 못해도 앱은 멈추지 않는다
+function pasteView(d) { // 넣기 전에 읽은 결과를 보여 준다. 누르면 빠진다
+  const l = pasteList(d), off = i => UI.ptOff[i] ?? l[i].dup, n = l.filter((x, i) => !off(i)).length;
+  if (!(UI.draft.pt || '').trim()) return none('카톡이나 문자에서 복사한 글을 위 칸에 붙여 넣으면, 글에 적힌 날짜를 찾아 아래에 보여 드립니다.');
+  return (l.length ? `<div>${l.map((x, i) => `<div class="item">${chk('ptTog', `<b>${kd(x.d)}</b> ${x.s ? x.s + (x.e ? '~' + x.e : '') : ''}${x.rep !== '없음' ? ' ' + x.rep : ''}<br>${esc(x.title)}${x.place ? ` <small>${esc(x.place)}</small>` : ''}${x.dup ? '<br><small>이미 있는 일정입니다.</small>' : x.no ? '<br><small class="danger">글에서 날짜를 찾지 못해 고른 날짜로 넣습니다.</small>' : x.bad ? '<br><small class="danger">글에 적힌 요일과 날짜가 맞지 않습니다.</small>' : ''}`, !off(i), `data-n="${i}"`)}</div>`).join('')}</div>` : none('일정을 찾지 못했습니다. "1월 5일 오후 2시 치과"처럼 적어 주세요.')) + (n ? btn('ptAdd', `일정 ${n}건 넣기`, 'btn') : '');
+}
+const pasteBox = d => `<div class="stack paste" data-pd="${d}"><label>복사한 일정 붙여 넣기<textarea id="pt" placeholder="예: 1월 5일(화) 오후 2시 치과">${esc(UI.draft.pt || '')}</textarea></label><div id="ptv" class="stack">${pasteView(d)}</div>${btn('pasteEv', '붙여 넣기 닫기')}</div>`;
 function form(k, pre = 'f', date = ymd()) {
+  if (k === 'event' && UI.paste && !UI.edit && !UI.copy) return pasteBox(date);
   const F = FORMS[k], ed = UI.edit?.k === k ? UI.edit.x : null;
   const cp = !ed && UI.copy?.k === k ? UI.copy.x : null; // 복사한 상태: 내용은 채우고 날짜는 지금 고른 날로 둔다
   const val = n => cp ? n === 'd' ? (pre === 'f' ? (UI.copy.load ? ymd() : cp.d) : date) : cp[n] ?? '' : ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : '';
@@ -118,7 +207,7 @@ function form(k, pre = 'f', date = ymd()) {
     return `<label class="${full ? 'full' : ''}">${l}${el}</label>`;
   }).join('')}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : cp ? (UI.copy.load ? '일정 추가' : '복사한 일정 추가') : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : cp ? btn('endCopy', '닫기') : ''}</div></form>`;
 }
-function endCopy() { UI.copy = null; UI.pick = false; delete UI.draft.pq; Object.keys(UI.draft).filter(k => k.startsWith('copy-')).forEach(k => delete UI.draft[k]); }
+function endCopy() { UI.copy = null; UI.paste = false; UI.ptOff = {}; UI.pick = false; delete UI.draft.pq; Object.keys(UI.draft).filter(k => k.startsWith('copy-')).forEach(k => delete UI.draft[k]); }
 function submit(fm) {
   const k = fm.dataset.form, F = FORMS[k], x = {}; let bad = null;
   fm.querySelectorAll('[data-n]').forEach(e => {
@@ -275,7 +364,7 @@ function dayPanel(d) {
   const D = calDay(d);
   return CAL().filter(shown).map(k => {
     const l = D[k], open = UI.addK === k || UI.copy?.k === k, ed = UI.edit?.k === k;
-    return card(`${badge(k)}${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : btn('addK', '+ 적기', 'link', `data-k="${k}"`));
+    return card(`${badge(k)}${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy && !(k === 'event' && UI.paste) ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : `<span>${k === 'event' ? btn('pasteEv', '붙여 넣기', 'link', 'data-k="1"') : ''}${btn('addK', '+ 적기', 'link', `data-k="${k}"`)}</span>`);
   }).join('');
 }
 function exCard(d) { // 건강: 운동은 체크 한 번, 달마다 며칠 했는지 센다
@@ -553,6 +642,14 @@ const A = {
   copyEv: d => { endCopy(); UI.edit = UI.addK = null; UI.copy = { k: 'event', x: find('event', d.id) }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
   pick1: () => { UI.pick = !UI.pick; delete UI.draft.pq; render(); },
   load: d => { endCopy(); UI.pick = false; delete UI.draft.pq; UI.edit = UI.addK = null; UI.copy = { k: 'event', load: true, x: { ...find('event', d.id), rep: '없음' } }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
+  pasteEv: d => { const on = !UI.paste; endCopy(); UI.edit = null; UI.paste = on; if (d.k) UI.addK = 'event'; else if (!on) { UI.addK = null; delete UI.draft.pt; } render(); const e = $('#pt'); if (e) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'center' }); } },
+  ptTog: d => { const x = pasteList($('.paste').dataset.pd)[d.n]; UI.ptOff[d.n] = !(UI.ptOff[d.n] ?? x.dup); $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); },
+  ptAdd: () => {
+    const l = pasteList($('.paste').dataset.pd).filter((x, i) => !(UI.ptOff[i] ?? x.dup)), i = {}; if (!l.length) return;
+    l.forEach(({ title, d, s, e, rep, place }) => i[uid()] = { title, d, s, e, rep, place, sh: '' });
+    delete UI.draft.pt; endCopy(); UI.addK = null; UI.cd = l.map(x => x.d).sort()[0]; if (UI.tab === 'cal' && UI.cf && UI.cf !== 'event') UI.cf = '';
+    Store.patch('event', { i }); toast(l.length > 1 ? `일정 ${l.length}건을 날짜에 맞춰 넣었습니다.` : `${md(l[0].d)}에 넣었습니다.`, () => Store.patch('event', { i: Object.fromEntries(Object.keys(i).map(k => [k, null])) }));
+  },
   endCopy: () => { endCopy(); UI.addK = null; render(); },
   addK: d => { endCopy(); UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector('[data-form]'); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
   calAdd: d => { Object.assign(UI, { cd: ymd(), cv: 'day', cf: d.k, addK: d.k }); route(home(d.k)); }, calTopic: d => { Object.assign(UI, { cd: ymd(), cv: 'month', cf: d.k, addK: null }); route(home(d.k)); },
@@ -608,7 +705,7 @@ document.addEventListener('pointerover', e => { const b = e.pointerType === 'mou
 document.addEventListener('focusin', e => { const b = e.target.closest?.('.bars button'); if (b) showBar(b); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('search' in f.dataset) search($('#q').value); else submit(f); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pq') e.preventDefault(); });
-document.addEventListener('input', e => { const t = e.target; if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (t.id === 'nq' || t.id === 'pq') render(); });
+document.addEventListener('input', e => { const t = e.target; if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (t.id === 'nq' || t.id === 'pq') render(); if (t.id === 'pt') { UI.ptOff = {}; $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); } });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'selB') openCh(+t.value, 0); else if (t.id === 'selC') openCh(UI.b, +t.value);
