@@ -241,6 +241,9 @@ const calText = { // 달력 칸과 주간 줄에 쓰는 짧은 요약
   weight: l => l[0].kg + 'kg', exercise: l => { const m = l.reduce((s, x) => s + (+x.min || 0), 0); return m ? m + '분' : l.length + '건'; },
   ledger: l => { const o = sum(l, '지출'), i = sum(l, '수입'); return o ? '-' + man(o) : '+' + man(i); }, event: l => l.length > 1 ? l.length + '건' : l[0].title, todo: l => l.filter(x => x.done).length + '/' + l.length, diary: l => l[0].text.split('\n')[0].slice(0, 12), dday: l => l.length > 1 ? l.length + '개' : l[0].title
 };
+const wkText = { // 주간 세로 칸에 한 건씩 쓰는 글
+  weight: x => x.kg + 'kg', exercise: x => x.name + (x.min ? ` ${x.min}분` : ''), ledger: x => (x.k === '수입' ? '+' : '-') + man(x.amt), event: x => (x.s ? x.s + ' ' : '') + x.title, todo: x => x.title, diary: x => calText.diary([x]), dday: x => x.title
+};
 const ddRow = x => `<div class="item"><p class="grow"><b>${x.txt}</b> ${esc(x.title)}<br><small>${kd(x.run ? x.d : x.on)}${x.kind === '매년' ? ', 매년' : x.run ? '부터' : ''}</small></p>${acts('dday', x)}</div>`;
 const calRow = {
   weight: x => `<div class="item"><p class="grow"><b>${x.kg}kg</b></p>${acts('weight', x)}</div>`,
@@ -271,7 +274,10 @@ function vCal() {
       return `<button data-a="cd" data-d="${x}" class="${x.slice(0, 7) !== d.slice(0, 7) ? 'out' : ''} ${x === t ? 'now' : ''} ${red(x)}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><b>${+x.slice(8)}</b>${F ? (has.length ? `<small>${esc(calText[F](C[F]).replace('kg', ''))}</small>` : '') : `<span>${has.map(k => `${badge(k)}`).join('')}</span>`}</button>`;
     }).join('')}</div>${(l => l.length ? `<p class="hol">${l.map(([x, n]) => `<span><b>${+x.slice(8)}일</b> ${n}</span>`).join('')}</p>` : '')(Object.entries(hols(y)).filter(([x]) => inR(x, R)))}</section>`;
   }
-  if (v === 'week') body = `<section class="card">${days(R).map(x => { const C = calDay(x), has = on1.filter(k => C[k].length); return `<button class="wk ${x === t ? 'now' : ''}" data-a="cdDay" data-d="${x}"><b class="${red(x)}">${DOW[toD(x).getDay()]}<br>${+x.slice(8)}</b><span>${hol(x) ? `<b class="sun">${hol(x)}</b>` : ''}${has.map(k => `<span>${badge(k)}${TOPICS[k]} ${esc(calText[k](C[k]))}</span>`).join('') || (hol(x) ? '' : '<small>기록 없음</small>')}</span></button>`; }).join('')}</section>`;
+  if (v === 'week') body = `<section class="card wkc">${days(R).map(x => { // 하루가 세로 한 칸, 기록은 그 아래로 쌓는다
+    const C = calDay(x), has = on1.filter(k => C[k].length);
+    return `<button class="wk ${x === t ? 'now' : ''}" data-a="cd" data-d="${x}" aria-pressed="${x === d}" aria-label="${kd(x)} ${hol(x)} ${has.map(k => TOPICS[k] + ' ' + esc(calText[k](C[k]))).join(', ') || '기록 없음'}"><span class="${red(x)}">${DOW[toD(x).getDay()]}<b>${+x.slice(8)}</b></span>${hol(x) ? `<small class="sun">${hol(x)}</small>` : ''}${has.map(k => C[k].map(y => `<span class="it ${k} ${k === 'todo' && y.done ? 'dn' : ''}">${badge(k)}<em>${esc(wkText[k](y))}</em></span>`).join('')).join('')}</button>`;
+  }).join('')}</section>`;
   let tot = '';
   if (v !== 'day') {
     const two = l => `<section class="stats two">${l.map(([n, x, y]) => `<div><span>${n}</span><b>${x}</b><small>${y}</small></div>`).join('')}</section>`;
@@ -281,7 +287,7 @@ function vCal() {
   return `<div class="stack"><div class="row sp"><h1>${H ? '건강' : '다이어리'}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>
   <div class="row sp">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
   <div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${badge(k)}${TOPICS[k]}</button>`).join('')}${H ? '' : ['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>
-  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${v === 'month' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}${v === 'week' ? '' : `<div class="grid">${dayPanel(d)}</div>`}${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`;
+  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid">${dayPanel(d)}</div>${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`;
 }
 
 /* ---------- 통계 ---------- */
@@ -488,7 +494,7 @@ const A = {
   bar: () => {}, sv: d => { UI.sv = d.k; render(); }, sf: d => { UI.sf = d.k; render(); scrollTo(0, 0); }, calStat: () => { UI.sf = UI.cf; UI.sd = UI.cd; UI.sv = UI.cv === 'week' ? 'week' : 'month'; route('stat'); },
   sMove: d => { UI.sd = statR(+d.n)[0]; render(); },
   cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; render(); }, cf: d => { UI.cf = d.k; UI.edit = UI.addK = null; render(); },
-  cd: d => { UI.cd = d.d; UI.edit = UI.addK = null; render(); }, cdDay: d => { UI.cd = d.d; UI.cv = 'day'; UI.edit = UI.addK = null; render(); scrollTo(0, 0); },
+  cd: d => { UI.cd = d.d; UI.edit = UI.addK = null; render(); },
   cMove: d => { const n = +d.n; UI.edit = UI.addK = null; if (UI.cv === 'month') { const x = toD(UI.cd), l = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); UI.cd = ymd(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), l))); } else UI.cd = add(UI.cd, UI.cv === 'week' ? n * 7 : n); render(); },
   addK: d => { UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector('[data-form]'); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
   calAdd: d => { Object.assign(UI, { cd: ymd(), cv: 'day', cf: d.k, addK: d.k }); route(home(d.k)); }, calTopic: d => { Object.assign(UI, { cd: ymd(), cv: 'month', cf: d.k, addK: null }); route(home(d.k)); },
