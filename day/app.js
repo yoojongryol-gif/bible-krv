@@ -19,7 +19,7 @@ const ICON = { today: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', bible: 'M5 4h11a3 3 0 0 1
 // 대분류 안의 소분류. 메뉴, 오늘 화면, 설정 화면이 모두 이 표를 따른다
 // 가계부는 다이어리의 가계부 칸과 통계의 가계부에서만 보인다 (오늘, 전체 보기에는 넣지 않는다)
 const GROUP = { 성경: ['read', 'mem', 'note'], 다이어리: ['dday', 'event', 'todo', 'diary', 'routine', 'study'], 건강: ['exercise', 'weight'] };
-const TOPICS = { weight: '몸무게', exercise: '운동', ledger: '가계부', event: '일정', todo: '할일', diary: '일기', dday: '디데이', routine: '루틴', study: '공부' };
+const TOPICS = { weight: '몸무게', exercise: '운동', ledger: '가계부', fixed: '고정지출', event: '일정', todo: '할일', diary: '일기', dday: '디데이', routine: '루틴', study: '공부' };
 const HOME = { read: '성경 1독', mem: '계시록 암송', note: '묵상 기록', weight: '몸무게', exercise: '운동', dday: '디데이', event: '일정', todo: '할일', routine: '루틴', diary: '일기', study: '공부' };
 const set = () => ({ goal: '2027-12-31', order: 'ot', per: 3, rate: 0.9, font: 19, fs: 1, hide: {}, ...Store.get('settings') });
 const on = k => !set().hide[k];
@@ -87,10 +87,14 @@ function mark(key) { document.querySelectorAll('.v').forEach(e => e.classList.to
 /* ---------- 입력 양식: 소주제마다 칸만 정하면 저장, 고치기, 지우기가 따라온다 ---------- */
 const CATS = ['식비', '생활', '교통', '주거·통신', '의료', '교육', '경조사', '헌금', '여가', '급여', '기타'];
 const SHORT = ['sh', '달력에 보일 짧은 이름 (안 적어도 됩니다)', 'text', 'data-opt="1" maxlength="12" placeholder="예: 기체반"', 1];
+const PAYS = ['신한카드', '국민카드', '신한 체크카드', '계좌이체', '현금'];
+const pays = () => set().pays || PAYS;
+const payOpt = v => ['', ...pays(), ...(v && !pays().includes(v) ? [v] : [])]; // 예전에 손으로 적은 이름도 그대로 둔다
 const FORMS = {
   weight: { doc: () => 'weight', id: x => x.d, f: [['d', '날짜', 'date'], ['kg', '몸무게(kg)', 'number', 'step="0.1" min="20" max="300" inputmode="decimal"']] },
   exercise: { doc: x => 'ex-' + x.d.slice(0, 4), f: [['d', '날짜', 'date'], ['name', '종목', 'text', 'placeholder="예: 스쿼트"'], ['min', '시간(분)', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['sets', '세트', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['memo', '메모', 'text', 'data-opt="1"', 1]] },
-  ledger: { doc: x => 'led-' + x.d.slice(0, 7), f: [['d', '날짜', 'date'], ['k', '구분', ['지출', '수입']], ['amt', '금액(원)', 'number', 'min="1" inputmode="numeric"'], ['cat', '분류', CATS], ['pay', '카드·계좌', 'text', 'data-opt="1" placeholder="예: 현금"'], ['memo', '내용', 'text', 'data-opt="1"', 1]] },
+  ledger: { doc: x => 'led-' + x.d.slice(0, 7), f: [['d', '날짜', 'date'], ['k', '구분', ['지출', '수입']], ['amt', '금액(원)', 'number', 'min="1" inputmode="numeric"'], ['cat', '분류', CATS], ['pay', '결제수단', payOpt, 'data-opt="1"'], ['memo', '내용', 'text', 'data-opt="1"', 1]] },
+  fixed: { doc: () => 'fixed', f: [['name', '내용', 'text', 'placeholder="예: 인터넷 요금"', 1], ['amt', '한 달 금액(원)', 'number', 'min="1" inputmode="numeric"'], ['day', '나가는 날(1~31)', 'number', 'min="1" max="31" inputmode="numeric" data-opt="1" placeholder="예: 25"'], ['cat', '분류', CATS], ['pay', '결제수단', payOpt, 'data-opt="1"']] },
   event: { doc: () => 'event', f: [['title', '일정', 'text', '', 1], ['d', '날짜', 'date'], ['s', '시작', 'time', 'data-opt="1"'], ['e', '끝', 'time', 'data-opt="1"'], ['rep', '반복', ['없음', '매일', '매주', '매월', '매년']], ['place', '장소', 'text', 'data-opt="1"', 1], SHORT] },
   todo: { doc: () => 'todo', f: [['title', '할일', 'text', '', 1], ['due', '기한', 'date', 'data-opt="1"'], ['imp', '중요도', ['보통', '높음']], SHORT] },
   diary: { doc: x => 'dia-' + x.d.slice(0, 7), id: x => x.d, f: [['d', '날짜', 'date'], ['text', '오늘 하루', 'area', '', 1]] },
@@ -98,7 +102,7 @@ const FORMS = {
   routine: { doc: () => 'routine', f: [['name', '루틴 이름', 'text', 'placeholder="예: 독서"', 1]] },
   study: { doc: () => 'study', f: [['q', '앞면(질문)', 'text', '', 1], ['a', '뒷면(답)', 'area', '', 1]] }
 };
-const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', dday: '디데이 저장', routine: '루틴 추가', study: '카드 추가' };
+const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', fixed: '고정지출 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', dday: '디데이 저장', routine: '루틴 추가', study: '카드 추가' };
 function pastPick() { // 전에 적은 일정: 같은 일정은 한 번만, 최근 것부터
   if (!UI.pick) return btn('pick1', '지난 일정 불러오기', 'btn2 full') + (UI.copy ? '' : btn('pasteEv', '복사한 글 붙여 넣기', 'btn2 full'));
   const q = (UI.draft.pq || '').trim(), seen = new Set(), t = ymd();
@@ -190,6 +194,7 @@ function readEvents(text, base, pick) { // base: 오늘, pick: 글에 날짜가 
 const pasteList = d => { try { return readEvents(UI.draft.pt || '', ymd(), d).slice(0, 60).map(x => ({ ...x, dup: items('event').some(y => y.title === x.title && y.d === x.d && (y.s || '') === x.s) })); } catch (e) { return []; } }; // 오래된 아이폰에서 읽지 못해도 앱은 멈추지 않는다
 function pasteView(d) { // 넣기 전에 읽은 결과를 보여 준다. 누르면 빠진다
   const l = pasteList(d), off = i => UI.ptOff[i] ?? l[i].dup, n = l.filter((x, i) => !off(i)).length;
+  if (/"(docs|data)"\s*:/.test(UI.draft.pt || '')) return `<p>일정 글이 아니라 앱 기록입니다.</p>${btn('ptRec', '기록으로 가져오기', 'btn')}`;
   if (!(UI.draft.pt || '').trim()) return none('카톡이나 문자에서 복사한 글을 위 칸에 붙여 넣으면, 글에 적힌 날짜를 찾아 아래에 보여 드립니다.');
   return (l.length ? `<div>${l.map((x, i) => `<div class="item">${chk('ptTog', `<b>${kd(x.d)}</b> ${x.s ? x.s + (x.e ? '~' + x.e : '') : ''}${x.rep !== '없음' ? ' ' + x.rep : ''}<br>${esc(x.title)}${x.place ? ` <small>${esc(x.place)}</small>` : ''}${x.dup ? '<br><small>이미 있는 일정입니다.</small>' : x.no ? '<br><small class="danger">글에서 날짜를 찾지 못해 고른 날짜로 넣습니다.</small>' : x.bad ? '<br><small class="danger">글에 적힌 요일과 날짜가 맞지 않습니다.</small>' : ''}`, !off(i), `data-n="${i}"`)}</div>`).join('')}</div>` : none('일정을 찾지 못했습니다. "1월 5일 오후 2시 치과"처럼 적어 주세요.')) + (n ? btn('ptAdd', `일정 ${n}건 넣기`, 'btn') : '');
 }
@@ -199,9 +204,10 @@ function form(k, pre = 'f', date = ymd()) {
   const F = FORMS[k], ed = UI.edit?.k === k ? UI.edit.x : null;
   const cp = !ed && UI.copy?.k === k ? UI.copy.x : null; // 복사한 상태: 내용은 채우고 날짜는 지금 고른 날로 둔다
   const val = n => cp ? n === 'd' ? (pre === 'f' ? (UI.copy.load ? ymd() : cp.d) : date) : cp[n] ?? '' : ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : '';
+  const sel = t => typeof t === 'function';
   return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${cp ? `<p class="full dim"><b>${esc(cp.title)}</b> 일정을 ${UI.copy.load ? '불러왔습니다. 날짜를 확인하고 추가해 주세요.' : '복사했습니다. 날짜나 내용을 바꿔 저장하면 새 일정이 하나 더 생깁니다.'}</p>` : ''}${k === 'event' && !ed && (!cp || UI.copy.load) ? pastPick() : ''}${F.f.map(([n, l, t, at = '', full]) => {
     const id = cp ? `copy-${k}-${n}` : `${pre}-${k}-${n}${ed ? '-' + ed.id : ''}`, v = UI.draft[id] ?? val(n);
-    const el = Array.isArray(t) ? `<select id="${id}" data-n="${n}">${t.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`
+    const el = Array.isArray(t) || sel(t) ? `<select id="${id}" data-n="${n}" ${sel(t) ? at : ''}>${(sel(t) ? t(v) : t).map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o) || '고르지 않음'}</option>`).join('')}</select>`
       : t === 'area' ? `<textarea id="${id}" data-n="${n}" ${at}>${esc(v)}</textarea>`
       : `<input id="${id}" data-n="${n}" type="${t}" ${at} value="${esc(v)}">`;
     return `<label class="${full ? 'full' : ''}">${l}${el}</label>`;
@@ -224,6 +230,10 @@ function submit(fm) {
   fm.querySelectorAll('[data-n]').forEach(e => delete UI.draft[e.id]);
   UI.edit = null; if (cp) { UI.copy.x = x; if (pre0) UI.draft['copy-event-d'] = x.d; } else UI.addK = null;
   if (k === 'diary' && !ed) { const old = items(F.doc(x)).find(y => y.id === id); if (old) x.text = old.text + '\n' + x.text; }
+  if (k === 'fixed') { // 금액을 바꾸면 지난달까지의 합계는 그대로 두고 이번 달부터 새 금액으로 센다
+    const m = ymd().slice(0, 7); x.from = ed ? ed.from : m; x.to = ed ? ed.to || '' : '';
+    if (ed && +ed.amt !== x.amt && ed.from < m) { x.from = m; Store.patch('fixed', { i: { [id]: { to: prevM(m) }, [uid()]: x } }); return toast('이번 달부터 새 금액으로 바뀝니다.'); }
+  }
   if (ed && (F.doc(ed) !== F.doc(x) || ed.id !== id)) Store.patch(F.doc(ed), { i: { [ed.id]: null } });
   if (k === 'study' && !ed) { x.l = 0; x.due = ymd(); }
   Store.patch(F.doc(x), { i: { [id]: x, ...(k === 'exercise' && id !== 'ck-' + x.d && items(F.doc(x)).some(y => y.id === 'ck-' + x.d) ? { ['ck-' + x.d]: null } : {}) } });
@@ -242,6 +252,23 @@ const inR = (d, [a, b]) => d >= a && d <= b;
 const exAll = () => Store.ids('ex-').flatMap(items).sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id));
 const wts = () => items('weight').sort((a, b) => a.d.localeCompare(b.d));
 const led = m => items('led-' + m).sort((a, b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id));
+const prevM = m => add(m + '-01', -1).slice(0, 7);
+const fixOn = m => items('fixed').filter(x => (x.from || '') <= m && (!x.to || m <= x.to)).sort((x, y) => (+x.day || 1) - (+y.day || 1) || y.amt - x.amt); // 그 달에 나가는 고정지출
+const fixSum = m => fixOn(m).reduce((s, x) => s + +x.amt, 0);
+const fixIn = (R, all) => { // 기간 안에 나가는 고정지출. 통계에서는 아직 오지 않은 달을 세지 않는다
+  const out = [], now = ymd().slice(0, 7); for (let m = R[0].slice(0, 7); m <= R[1].slice(0, 7) && (all || m <= now); m = add(m + '-28', 5).slice(0, 7)) { const z = +monR(m + '-01')[1].slice(8); fixOn(m).forEach(x => { const d = m + '-' + p2(Math.min(+x.day || 1, z)); if (inR(d, R)) out.push({ ...x, d }); }); } return out;
+};
+const isFix = (id, x) => x.k !== '수입' && x.k !== 'in' && (/^fixed-/.test(id) || /월 고정지출/.test(x.memo || ''));
+const toFix = x => ({ name: (x.memo || '').replace(/\s*\(?월 고정지출\)?\s*/, '').trim() || x.cat || '고정지출', amt: +x.amt, day: +x.d.slice(8), cat: CATS.includes(x.cat) ? x.cat : '기타', pay: x.pay || '', from: x.d.slice(0, 7), to: '' });
+const fixSame = x => items('fixed').find(y => y.name === x.name && +y.amt === x.amt && !y.to);
+const fixLoose = () => Store.ids('led-').flatMap(id => items(id).filter(x => isFix(x.id, x)).map(x => ({ x, doc: id }))); // 가계부에 섞여 들어간 고정지출
+function fixCard(m) {
+  const l = fixOn(m), ed = UI.edit?.k === 'fixed', open = UI.addK === 'fixed', lo = fixLoose();
+  return card('고정지출', `${+m.slice(5)}월`, (lo.length ? `<div class="stack note"><p>가계부에 고정지출 ${lo.length}건이 매일 지출과 섞여 있습니다. 옮기면 두 번 세지 않고 매달 이어집니다.</p>${btn('fixMove', '고정지출로 옮기기', 'btn')}</div>` : '')
+    + (l.length ? `<p><span class="big">${won(fixSum(m))}</span> <small>매달 ${l.length}건</small></p><div>${l.map(x => `<div class="item"><p class="grow"><b>${won(x.amt)}</b> ${esc(x.name)}<br><small>${x.day ? `매달 ${x.day}일 · ` : ''}${esc(x.cat)}${x.pay ? ' · ' + esc(x.pay) : ''}</small></p>${acts('fixed', x)}</div>`).join('')}</div>` : lo.length ? '' : none('보험, 통신비처럼 매달 나가는 돈을 한 번만 적어 두면 달마다 이어집니다.'))
+    + (open || ed ? form('fixed') + (ed ? '' : btn('addK', '닫기')) : ''), open || ed ? '' : btn('addK', '+ 적기', 'link', 'data-k="fixed"'));
+}
+const payBox = () => `<section class="card"><header><h2>결제수단</h2>${btn('payOpen', UI.pay ? '닫기' : '고치기', 'link')}</header>${UI.pay ? `<div>${pays().map((x, i) => `<div class="item"><p class="grow">${esc(x)}</p>${btn('payDel', '빼기', 'link danger', `data-n="${i}"`)}</div>`).join('')}</div><label>새 결제수단<input id="np" maxlength="20" placeholder="예: 삼성카드" value="${esc(UI.draft.np || '')}"></label>${btn('payAdd', '더하기', 'btn')}<small>빼도 이미 적은 내역의 결제수단은 그대로 남습니다.</small>` : `<p class="dim">${esc(pays().join(', '))}</p>`}</section>`;
 const sum = (l, k) => l.filter(x => x.k === k).reduce((s, x) => s + x.amt, 0);
 const notes = () => Store.ids('note-').map(id => ({ id, ...Store.get(id) })).filter(n => !n.del && n.text).sort((a, b) => (b.ts || 0) - (a.ts || 0));
 const AUTO = { read: ['성경 읽기', d => Object.values(readMap()).includes(d)], mem: ['계시록 암송', d => Object.values(mem()).some(x => x && (x.at === d || x.on === d))], note: ['묵상 적기', d => notes().some(n => n.d === d)], ex: ['운동', d => exAll().some(x => x.d === d)] };
@@ -396,12 +423,12 @@ function vCal() {
   let tot = '';
   if (v !== 'day') {
     const two = l => `<section class="stats two">${l.map(([n, x, y]) => `<div><span>${n}</span><b>${x}</b><small>${y}</small></div>`).join('')}</section>`;
-    if (F === 'ledger') { const L = [...new Set(R.map(x => x.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)); tot = two([['지출', won(sum(L, '지출')), `${L.length}건`], ['수입', won(sum(L, '수입')), '']]); }
+    if (F === 'ledger') { const L = [...new Set(R.map(x => x.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)); const s = sum(L, '지출'), f = fixIn(R, true).reduce((s, x) => s + +x.amt, 0); tot = two([['매일 지출', won(s), `${L.filter(x => x.k !== '수입').length}건`], ['고정지출', won(f), ''], ['모두 더한 지출', won(s + f), ''], ['수입', won(sum(L, '수입')), '']]); }
   }
   return `<div class="stack"><div class="row sp"><h1>${H ? '건강' : '다이어리'}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>
   <div class="row sp slh">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
   ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${TOPICS[k]}</button>`).join('')}${['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
-  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
+  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F === 'ledger' ? `<div class="grid">${fixCard(d.slice(0, 7))}${payBox()}</div>` : ''}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
 }
 
 /* ---------- 통계 ---------- */
@@ -438,7 +465,7 @@ function vStat() {
     },
     weight: () => { const l = wts().filter(x => inR(x.d, R)), k = l.map(x => x.kg); if (!l.length) return none('이 기간에는 기록이 없습니다.'); const d = k.at(-1) - k[0]; return `<p><span class="big">${k.at(-1)}kg</span> <small>${l.length > 1 ? `기간 처음보다 ${d > 0 ? '+' : ''}${d.toFixed(1)}kg` : '한 번 기록'}</small></p>${chart(l, R)}<p class="dim">평균 ${(k.reduce((a, b) => a + b) / k.length).toFixed(1)}kg, 가장 낮음 ${Math.min(...k)}kg, 가장 높음 ${Math.max(...k)}kg</p>`; },
     exercise: () => { const i = exAll().filter(x => inR(x.d, R)), s = i.reduce((a, x) => a + (+x.min || 0), 0), f = x => x + '분', g = x => x + '일', T = top5(i, x => x.name, x => +x.min || 0); return num(exOn(R), exOn(Q), g) + (UI.sv === 'year' ? bars('exercise', buckets([...new Set(i.map(x => x.d))].map(d => [d, 1]), R), g, '운동한 날') : i.length ? `<p>${[...new Set(i.map(x => x.d))].sort().map(d => UI.sv === 'month' ? +d.slice(8) + '일' : md(d)).join(', ')}</p>` : none('이 기간에는 기록이 없습니다.')) + (s ? `<p class="dim">적은 운동 시간 ${s}분</p>` + (one ? bars('exercise', buckets(i.map(x => [x.d, +x.min || 0]), R), f, '운동 시간') + '<h3>종목별 시간</h3>' + share(T, s, f) : '') : ''); },
-    ledger: () => { const all = Store.ids('led-').flatMap(items), i = all.filter(x => inR(x.d, R)), o = i.filter(x => x.k === '지출'), s = sum(i, '지출'), inc = sum(i, '수입'), T = top5(o, x => x.cat, x => x.amt); return num(s, sum(all.filter(x => inR(x.d, Q)), '지출'), won) + bars('ledger', buckets(o.map(x => [x.d, x.amt]), R), won, '지출') + `<p class="dim">수입 ${won(inc)}, 남은 돈 ${won(inc - s)}</p>` + (T.length ? '<h3>분류별 지출</h3>' + share(one ? T : T.slice(0, 3), s, won) : '') + (one && o.length ? '<h3>카드·계좌별 지출</h3>' + share(top5(o, x => x.pay || '적지 않음', x => x.amt), s, won) : ''); },
+    ledger: () => { const all = Store.ids('led-').flatMap(items), i = all.filter(x => inR(x.d, R)), o = i.filter(x => x.k === '지출'), s = sum(i, '지출'), inc = sum(i, '수입'), fx = fixIn(R), fs = fx.reduce((s, x) => s + +x.amt, 0), T = top5(o, x => x.cat, x => x.amt); return num(s, sum(all.filter(x => inR(x.d, Q)), '지출'), won) + bars('ledger', buckets(o.map(x => [x.d, x.amt]), R), won, '매일 지출') + `<div><div class="row sp"><span>고정지출 ${fx.length}건</span><span>${won(fs)}</span></div><div class="row sp"><b>모두 더한 지출</b><b>${won(s + fs)}</b></div><div class="row sp"><span>수입</span><span>${won(inc)}</span></div><div class="row sp"><span>남은 돈</span><span>${won(inc - s - fs)}</span></div></div>` + (T.length ? '<h3>분류별 매일 지출</h3>' + share(one ? T : T.slice(0, 3), s, won) : '') + (one && o.length ? '<h3>결제수단별 매일 지출</h3>' + share(top5(o, x => x.pay || '적지 않음', x => x.amt), s, won) : ''); },
     todo: () => { const l = items('todo'), dn = r => l.filter(x => x.done && inR(x.done, r)), f = x => x + '건', due = l.filter(x => x.due && inR(x.due, R)); return num(dn(R).length, dn(Q).length, f) + bars('todo', buckets(dn(R).map(x => [x.done, 1]), R), f, '끝낸 할일') + (due.length ? `<p class="dim">이 기간이 기한인 할일 ${due.length}건 중 ${due.filter(x => x.done).length}건 끝냄</p>` : ''); },
     routine: () => { if (!span.length || R[0] > t) return none('아직 오지 않은 기간입니다.'); const D = span.map(d => [d, routines(d)]), rs = routines(t), T = rs.map(r => [r.name, D.filter(([, l]) => l.find(y => y.id === r.id)?.done).length]), tot = T.reduce((s, x) => s + x[1], 0); return `<p><span class="big">${Math.round(tot / Math.max(1, rs.length * span.length) * 100)}%</span> <small>${span.length}일 동안 지킨 비율</small></p>` + share(T, span.length, n => `${n} / ${span.length}일`) + (one ? bars('routine', buckets(D.map(([d, l]) => [d, l.filter(y => y.done).length]), R), n => n + '개', '지킨 루틴') : ''); }
   };
@@ -542,7 +569,7 @@ const monthNav = () => `<div class="row sp">${btn('month', '이전 달', 'btn2',
 const LOG = {
   weight: () => { const l = wts(); return form('weight') + chart(l) + l.slice().reverse().slice(0, 60).map(x => `<div class="item"><p class="grow"><b>${x.kg}kg</b> <small>${kd(x.d)}</small></p>${acts('weight', x)}</div>`).join(''); },
   exercise: () => form('exercise') + (exAll().slice(0, 80).map(x => `<div class="item"><p class="grow"><b>${esc(x.name)}</b> ${[x.min && x.min + '분', x.sets && x.sets + '세트', esc(x.memo)].filter(Boolean).join(', ')}<br><small>${kd(x.d)}</small></p>${acts('exercise', x)}</div>`).join('') || none('첫 운동을 적어 보세요.')),
-  ledger: () => { const l = led(UI.month), out = sum(l, '지출'), by = CATS.map(c => [c, sum(l.filter(x => x.cat === c), '지출')]).filter(x => x[1]).sort((a, b) => b[1] - a[1]); return form('ledger') + monthNav() + `<p>지출 <span class="big">${won(out)}</span> <span class="dim">수입 ${won(sum(l, '수입'))}</span></p>` + by.map(([c, n]) => `<div><div class="row sp"><span>${c}</span><span>${won(n)}</span></div>${barP(n / out * 100)}</div>`).join('') + (l.map(x => `<div class="item"><p class="grow"><b class="${x.k === '수입' ? 'link' : ''}" style="padding:0">${x.k === '수입' ? '+' : ''}${won(x.amt)}</b> ${esc(x.memo || x.cat)}<br><small>${kd(x.d)} · ${esc(x.cat)}${x.pay ? ' · ' + esc(x.pay) : ''}</small></p>${acts('ledger', x)}</div>`).join('') || none('이 달의 내역이 없습니다.')); },
+  ledger: () => { const l = led(UI.month), out = sum(l, '지출'), by = CATS.map(c => [c, sum(l.filter(x => x.cat === c), '지출')]).filter(x => x[1]).sort((a, b) => b[1] - a[1]); const fx = fixSum(UI.month); return form('ledger') + monthNav() + `<p>매일 지출 <span class="big">${won(out)}</span></p><p class="dim">고정지출 ${won(fx)}, 모두 더한 지출 ${won(out + fx)}, 수입 ${won(sum(l, '수입'))}</p>` + by.map(([c, n]) => `<div><div class="row sp"><span>${c}</span><span>${won(n)}</span></div>${barP(n / out * 100)}</div>`).join('') + (l.map(x => `<div class="item"><p class="grow"><b class="${x.k === '수입' ? 'link' : ''}" style="padding:0">${x.k === '수입' ? '+' : ''}${won(x.amt)}</b> ${esc(x.memo || x.cat)}<br><small>${kd(x.d)} · ${esc(x.cat)}${x.pay ? ' · ' + esc(x.pay) : ''}</small></p>${acts('ledger', x)}</div>`).join('') || none('이 달의 내역이 없습니다.')); },
   event: () => { const t = ymd(), l = Array.from({ length: 60 }, (_, i) => add(t, i)).flatMap(d => evs(d).map(e => [e, d])), seen = new Set(), u = l.filter(([e]) => !seen.has(e.id) && seen.add(e.id)), old = items('event').filter(e => !seen.has(e.id)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 30); return form('event') + '<h3>다가오는 일정</h3>' + (u.map(([e, d]) => evRow(e, d, 1)).join('') || none('60일 안에 일정이 없습니다.')) + (old.length ? '<h3>그 밖의 일정</h3>' + old.map(e => evRow(e, e.d, 1)).join('') : ''); },
   todo: () => form('todo') + (todos().slice(0, 150).map(x => todoRow(x, 1)).join('') || none('할일을 추가해 보세요.')),
   diary: () => form('diary') + monthNav() + (items('dia-' + UI.month).sort((a, b) => b.d.localeCompare(a.d)).map(x => `<div class="item"><div class="grow"><small>${kd(x.d)}</small><p>${esc(x.text)}</p></div><div>${acts('diary', x)}</div></div>`).join('') || none('이 달의 일기가 없습니다.')),
@@ -550,7 +577,7 @@ const LOG = {
   dday: () => form('dday') + (ddays().map(ddRow).join('') || none('시험일이나 기념일을 적으면 며칠 남았는지 오늘 화면에 나옵니다.')),
   study: () => { const d = dues(), x = d.find(y => y.id === UI.card) || d[0]; return (x ? `<div class="quote stack" style="gap:8px"><small>오늘 볼 카드 ${d.length}장</small><h3>${esc(x.q)}</h3>${UI.flip === x.id ? `<p style="white-space:pre-wrap">${esc(x.a)}</p><div class="row">${btn('stu', '아직', 'btn2 grow', `data-id="${x.id}" data-n="0"`)}${btn('stu', '알아요', 'btn grow', `data-id="${x.id}" data-n="1"`)}</div>` : btn('flip', '답 보기', 'btn', `data-id="${x.id}"`)}</div>` : none('오늘 볼 카드가 없습니다.')) + form('study') + items('study').map(y => `<div class="item"><p class="grow">${esc(y.q)}<br><small>다음 복습 ${kd(y.due)}</small></p>${acts('study', y)}</div>`).join(''); }
 };
-const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div><section class="card">${LOG[k]()}</section></div>`; };
+const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div>${k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
 const SIZES = [[0.9, '작게'], [1, '보통'], [1.15, '크게'], [1.3, '더 크게'], [1.45, '최대']];
 function vSet() {
   const s = set();
@@ -562,16 +589,60 @@ function vSet() {
   <div class="stack"><section class="card"><h2>성경 1독</h2>${planForm()}${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
   <section class="card"><h2>암송과 듣기</h2><label>하루 새 구절<select id="s-per" data-set="per">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option value="${n}" ${n === s.per ? 'selected' : ''}>${n}절</option>`).join('')}</select></label><label>읽어 주는 빠르기<select id="s-rate" data-set="rate">${[[0.7, '느리게'], [0.9, '보통'], [1.1, '조금 빠르게'], [1.3, '빠르게']].map(([n, l]) => `<option value="${n}" ${n === s.rate ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
   <section class="card"><h2>기록 내보내기</h2><small>모든 기록을 JSON으로 복사합니다. 백업하거나 Muse 같은 AI에 붙여 넣을 수 있습니다. 가계부와 일기도 들어 있으니 붙여 넣을 곳을 확인하세요.</small>${btn('copyAll', '전체 기록 복사', 'btn')}${btn('copyWeek', '최근 7일 요약 복사')}</section>
-  ${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>기록은 이 핸드폰에만 저장됩니다. 앱을 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label><label>복사한 기록 붙여 넣기<textarea id="s-paste" placeholder="전체 기록 복사로 얻은 내용"></textarea></label>${btn('paste', '붙여 넣은 기록 되살리기')}</section>` : ''}</div></div></div>`;
+  ${UI.imp ? inView() : ''}${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>기록은 이 핸드폰에만 저장됩니다. 앱을 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label></section><section class="card"><h2>복사한 기록 가져오기</h2><small>기록 글을 복사한 뒤 아래 버튼을 누르세요. 아이폰이 물으면 붙여넣기를 누릅니다.</small>${btn('clip', '복사한 기록 가져오기', 'btn')}<label>버튼이 안 되면 여기에 붙여 넣기<textarea id="s-paste" placeholder="복사한 기록"></textarea></label>${btn('paste', '붙여 넣은 기록 읽기')}</section>` : ''}</div></div></div>`;
 }
 function weekText() {
   const t = ymd(), R = [add(t, -6), t], rd = Object.values(readMap()).filter(d => d && inR(d, R)).length, mm = memo(), w = wts().filter(x => inR(x.d, R)), l = [...new Set(days(R).map(d => d.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)), ex = exAll().filter(x => inR(x.d, R));
-  return [`최근 7일 (${R[0]} ~ ${R[1]})`, `성경: ${rd}장 읽음, 전체 ${reading().done.length}/1189장`, `계시록 암송: ${mm.learned.length}/404절, 복습 대기 ${mm.due.length}절`, `묵상: ${notes().filter(n => inR(n.d, R)).map(n => (n.ref || n.d) + ' - ' + n.text).join(' / ') || '없음'}`, `몸무게: ${w.map(x => x.d + ' ' + x.kg + 'kg').join(', ') || '없음'}`, `운동: ${ex.map(x => x.d + ' ' + x.name + (x.min ? ' ' + x.min + '분' : '')).join(', ') || '없음'}`, `지출 ${won(sum(l, '지출'))}, 수입 ${won(sum(l, '수입'))}`, `남은 할일: ${todos().filter(x => !x.done).map(x => x.title).join(', ') || '없음'}`].join('\n');
+  return [`최근 7일 (${R[0]} ~ ${R[1]})`, `성경: ${rd}장 읽음, 전체 ${reading().done.length}/1189장`, `계시록 암송: ${mm.learned.length}/404절, 복습 대기 ${mm.due.length}절`, `묵상: ${notes().filter(n => inR(n.d, R)).map(n => (n.ref || n.d) + ' - ' + n.text).join(' / ') || '없음'}`, `몸무게: ${w.map(x => x.d + ' ' + x.kg + 'kg').join(', ') || '없음'}`, `운동: ${ex.map(x => x.d + ' ' + x.name + (x.min ? ' ' + x.min + '분' : '')).join(', ') || '없음'}`, `매일 지출 ${won(sum(l, '지출'))}, 고정지출 매달 ${won(fixSum(t.slice(0, 7)))}, 수입 ${won(sum(l, '수입'))}`, `남은 할일: ${todos().filter(x => !x.done).map(x => x.title).join(', ') || '없음'}`].join('\n');
 }
 const dump = () => JSON.stringify({ app: '나의 하루', version: 1, exported: ymd(), data: Store.all() }, null, 1);
+// 다른 곳에서 만들어 온 기록("docs" 형식): 바로 덮어쓰지 않고, 앱 모양에 맞춘 뒤 이미 있는 것과 견주어 고르게 한다
+const INK = d => ({ weight: 'weight', event: 'event', todo: 'todo', dday: 'dday', fixed: 'fixed' })[d] || (/^ex-/.test(d) ? 'exercise' : /^led-/.test(d) ? 'ledger' : /^dia-/.test(d) ? 'diary' : null);
+function readRecords(docs) {
+  const out = []; let skip = 0;
+  const day = v => /^\d{4}-\d\d-\d\d$/.test(v) && ymd(toD(v)) === v, KD = { out: '지출', expense: '지출', in: '수입', income: '수입' };
+  for (const [doc, D] of Object.entries(docs)) {
+    const k0 = INK(doc); if (!k0) { skip++; continue; }
+    for (const [id0, o0] of Object.entries((D && D.i) || {})) {
+      if (!o0 || typeof o0 !== 'object') continue;
+      const fx = k0 === 'ledger' && isFix(id0, o0) && day(o0.d), k = fx ? 'fixed' : k0, o = fx ? toFix(o0) : o0;
+      const x = {}; let bad = false;
+      for (const [n, , t, at = ''] of FORMS[k].f) {
+        let v = o[n] ?? ''; if (typeof v === 'object') v = '';
+        if (k === 'ledger' && n === 'k') v = KD[v] || v;
+        if (Array.isArray(t)) { if (!t.includes(v)) { if (k === 'ledger' && n === 'k') bad = true; v = n === 'cat' ? '기타' : t[0]; } }
+        else if (t === 'number') { v = v === '' ? '' : Number(v); if (v !== '' && !(v >= +(at.match(/min="(\d+)"/)?.[1] || 0) && v <= +(at.match(/max="(\d+)"/)?.[1] || 1e12))) bad = true; }
+        else { v = String(v).slice(0, 5000).trim(); if (t === 'date' && v && !day(v)) bad = true; if (t === 'time' && v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) v = ''; }
+        if (v === '' && !/data-opt/.test(at)) bad = true;
+        x[n] = v;
+      }
+      if (bad) { skip++; continue; }
+      if (k === 'todo' && day(o.done)) x.done = o.done;
+      if (k === 'fixed') { x.from = /^\d{4}-\d\d$/.test(o.from) ? o.from : ymd().slice(0, 7); x.to = /^\d{4}-\d\d$/.test(o.to) ? o.to : ''; }
+      const id = FORMS[k].id ? FORMS[k].id(x) : /^[\w-]{1,60}$/.test(id0) && !/^__/.test(id0) ? id0 : uid(), old = items(FORMS[k].doc(x)), same = {
+        weight: y => y.d === x.d && +y.kg === x.kg, exercise: y => y.d === x.d && y.name === x.name && +y.min === +x.min, ledger: y => y.d === x.d && y.k === x.k && +y.amt === x.amt && (y.memo || '') === x.memo,
+        event: y => y.title === x.title && (y.s || '') === x.s && (y.d === x.d || (y.rep === x.rep && occurs(y, x.d))), todo: y => y.title === x.title && (y.due || '') === x.due, dday: y => y.title === x.title && y.d === x.d, diary: y => y.text === x.text, fixed: y => y.name === x.name && +y.amt === x.amt && !y.to
+      }[k], was = old.find(y => y.id === id);
+      const st = old.some(same) ? 'same' : was ? 'diff' : 'new';
+      out.push({ k, id, x, st, was, on: st === 'new' || (st === 'diff' && k === 'ledger' && !['지출', '수입'].includes(was.k)) });
+    }
+  }
+  return { l: out.sort((a, b) => (a.x.d || a.x.due || '9').localeCompare(b.x.d || b.x.due || '9')), skip };
+}
+const inText = { weight: x => x.kg + 'kg', exercise: x => esc(x.name) + (x.min ? ` ${x.min}분` : ''), ledger: x => `${x.k === '수입' ? '+' : ''}${won(x.amt)} ${esc(x.memo || x.cat)}`, fixed: x => `${won(x.amt)} ${esc(x.name)}`, event: x => `${x.s} ${esc(x.title)}${x.rep !== '없음' ? ' ' + x.rep : ''}`, todo: x => esc(x.title), dday: x => esc(x.title), diary: x => esc(x.text.slice(0, 40)) };
+function inView() {
+  const { l, skip } = UI.imp, n = l.filter(x => x.on).length, ks = Object.keys(TOPICS).filter(k => l.some(x => x.k === k));
+  return `<section class="card" id="imp"><h2>넣을 기록 고르기</h2><small>눌러서 빼거나 넣을 수 있습니다. 이미 있는 기록은 빼 두었습니다.</small>${ks.map(k => { const g = l.map((x, i) => [x, i]).filter(([x]) => x.k === k), c = g.filter(([x]) => x.on); return `<div class="paste"><div class="row sp"><h3>${TOPICS[k]} ${c.length} / ${g.length}건</h3>${btn('impAll', c.length ? '모두 빼기' : '모두 넣기', 'link', `data-k="${k}"`)}</div>${k === 'ledger' && c.length ? `<p class="dim">고른 지출 ${won(sum(c.map(([x]) => x.x), '지출'))}</p>` : k === 'fixed' && c.length ? `<p class="dim">한 달에 ${won(c.reduce((s, [x]) => s + x.x.amt, 0))}</p>` : ''}${g.map(([x, i]) => `<div class="item">${chk('impTog', `${inText[k](x.x)}<br><small>${k === 'fixed' ? `매달 ${x.x.day || 1}일, ${+x.x.from.slice(5)}월부터` : x.x.d || x.x.due ? kd(x.x.d || x.x.due) : '날짜 없음'}${x.st === 'same' ? ', 이미 있습니다' : x.st === 'diff' ? `, <b class="danger">지금은 ${inText[k](x.was)}</b>` : ''}</small>`, x.on, `data-n="${i}"`)}</div>`).join('')}</div>`; }).join('')}${skip ? `<small>읽을 수 없는 ${skip}건은 뺐습니다.</small>` : ''}${n ? btn('impAdd', `기록 ${n}건 넣기`, 'btn') : none('새로 넣을 기록이 없습니다.')}${btn('impEnd', '닫기')}</section>`;
+}
 function restore(s) {
+  const c = String(s || ''), i0 = c.indexOf('{'), i1 = c.lastIndexOf('}'); if (i0 >= 0 && i1 > i0) s = c.slice(i0, i1 + 1); // 앞뒤에 다른 말이 붙어 있어도 기록만 읽는다
+  try { JSON.parse(s); } catch (e) { s = s.replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' '); }
   let j; try { j = JSON.parse(s); } catch (e) { return toast('백업 내용을 읽지 못했습니다. 전체를 붙여 넣었는지 확인해 주세요.'); }
   const ob = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (ob(j) && j.app === '나의 하루' && ob(j.docs)) {
+    const m = readRecords(j.docs); if (!m.l.length) return toast('넣을 수 있는 기록이 없습니다.');
+    UI.imp = m; delete UI.draft['s-paste']; render(); $('#imp')?.scrollIntoView({ block: 'start' }); return;
+  }
   if (!ob(j) || j.app !== '나의 하루' || !ob(j.data) || !Object.values(j.data).every(ob)) return toast('나의 하루 백업이 아닙니다.');
   const n = Object.entries(j.data); n.forEach(([id, d]) => Store.patch(id, d));
   delete UI.draft['s-paste']; render(); toast('기록을 되살렸습니다.');
@@ -643,6 +714,7 @@ const A = {
   load: d => { endCopy(); UI.pick = false; delete UI.draft.pq; UI.edit = UI.addK = null; UI.copy = { k: 'event', load: true, x: { ...find('event', d.id), rep: '없음' } }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
   pasteEv: d => { const on = !UI.paste; endCopy(); UI.edit = null; UI.paste = on; if (d.k) UI.addK = 'event'; else if (!on) { UI.addK = null; delete UI.draft.pt; } render(); const e = $('#pt'); if (e) { e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'center' }); } },
   ptTog: d => { const x = pasteList($('.paste').dataset.pd)[d.n]; UI.ptOff[d.n] = !(UI.ptOff[d.n] ?? x.dup); $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); },
+  ptRec: () => { const s = UI.draft.pt; delete UI.draft.pt; endCopy(); route('manage'); setTimeout(() => restore(s), 80); },
   ptAdd: () => {
     const l = pasteList($('.paste').dataset.pd).filter((x, i) => !(UI.ptOff[i] ?? x.dup)), i = {}; if (!l.length) return;
     l.forEach(({ title, d, s, e, rep, place }) => i[uid()] = { title, d, s, e, rep, place, sh: '' });
@@ -650,7 +722,7 @@ const A = {
     Store.patch('event', { i }); toast(l.length > 1 ? `일정 ${l.length}건을 날짜에 맞춰 넣었습니다.` : `${md(l[0].d)}에 넣었습니다.`, () => Store.patch('event', { i: Object.fromEntries(Object.keys(i).map(k => [k, null])) }));
   },
   endCopy: () => { endCopy(); UI.addK = null; render(); },
-  addK: d => { endCopy(); UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector('[data-form]'); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
+  addK: d => { endCopy(); UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector(`[data-form=${d.k || 'x'}]`); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
   calAdd: d => { Object.assign(UI, { cd: ymd(), cv: 'day', cf: d.k, addK: d.k }); route(home(d.k)); }, calTopic: d => { Object.assign(UI, { cd: ymd(), cv: 'month', cf: d.k, addK: null }); route(home(d.k)); },
   openCh: d => { UI.found = null; openCh(+d.b, +d.c); },
   readChk: d => { const k = d.b + '-' + d.c, was = readMap()[k]; Store.patch(readDoc(), { c: { [k]: was ? null : ymd() } }); toast(was ? '읽음 표시를 지웠습니다.' : refName(+d.b, +d.c) + ' 읽음'); },
@@ -679,8 +751,9 @@ const A = {
     fresh1(); UI.q.i++; if (UI.q.i >= UI.q.list.length) { UI.q = null; toast('오늘 암송을 마쳤습니다.'); } else if (mem()[cur().join('-')]?.l > 0) UI.stage = 4;
     Store.patch('mem', { v: { [k]: early ? { at: t } : { l, due: add(t, STEP[l]), at: t, ...(o?.on ? {} : { on: t }) } } }); scrollTo(0, 0);
   },
-  edit: d => { endCopy(); UI.edit = { k: d.k, x: find(d.k, d.id, d.d) }; render(); document.querySelector('[data-form]')?.scrollIntoView({ block: 'center' }); }, cancelEdit: () => { UI.edit = null; render(); },
-  del: d => { const x = find(d.k, d.id, d.d); if (!x) return; const { id, ...o } = x, doc = FORMS[d.k].doc(x); if (UI.edit?.x.id === id) UI.edit = null; Store.patch(doc, { i: { [id]: null } }); toast('지웠습니다.', () => Store.patch(doc, { i: { [id]: o } })); },
+  edit: d => { endCopy(); UI.edit = { k: d.k, x: find(d.k, d.id, d.d) }; render(); document.querySelector(`[data-form=${d.k}]`)?.scrollIntoView({ block: 'center' }); }, cancelEdit: () => { UI.edit = null; render(); },
+  del: d => { const x = find(d.k, d.id, d.d); if (!x) return;
+    if (d.k === 'fixed') { const m = ymd().slice(0, 7), { id, ...o } = x; if (UI.edit?.x.id === id) UI.edit = null; Store.patch('fixed', { i: { [id]: x.from < m ? { to: prevM(m) } : null } }); return toast(x.from < m ? '이번 달부터 빠집니다. 지난달까지의 기록은 남습니다.' : '지웠습니다.', () => Store.patch('fixed', { i: { [id]: o } })); } const { id, ...o } = x, doc = FORMS[d.k].doc(x); if (UI.edit?.x.id === id) UI.edit = null; Store.patch(doc, { i: { [id]: null } }); toast('지웠습니다.', () => Store.patch(doc, { i: { [id]: o } })); },
   undo: () => { const u = UI.undo; $('#toast').className = ''; if (u) u(); },
   todoChk: d => Store.patch('todo', { i: { [d.id]: { done: find('todo', d.id).done ? null : ymd() } } }),
   exChk: d => {
@@ -696,6 +769,22 @@ const A = {
   plan: () => { UI.plan = !UI.plan; render(); }, goPlan: () => { UI.plan = true; route('bible'); },
   from: () => { Store.patch('settings', { rb: UI.b, rc: UI.c }); toast(`${refName(UI.b, UI.c)}부터 읽습니다.`); },
   topic: d => Store.patch('settings', { hide: { [d.k]: on(d.k) } }), round: () => Store.patch('settings', { round: (set().round || 1) + 1, goal: add(ymd(), 365) }),
+  clip: async () => { let s = ''; try { s = await navigator.clipboard.readText(); } catch (e) { return toast('복사한 글을 읽지 못했습니다. 아래 칸에 직접 붙여 넣어 주세요.'); } if (!s.trim()) return toast('복사한 글이 없습니다.'); restore(s); },
+  impTog: d => { const x = UI.imp.l[d.n]; x.on = !x.on; render(); }, impEnd: () => { UI.imp = null; render(); },
+  impAll: d => { const g = UI.imp.l.filter(x => x.k === d.k), on = !g.some(x => x.on); g.forEach(x => { x.on = on && x.st !== 'same'; }); render(); },
+  impAdd: () => {
+    const l = UI.imp.l.filter(x => x.on), put = (f) => { const P = {}; l.forEach(x => { (P[FORMS[x.k].doc(x.x)] ??= { i: {} }).i[x.id] = f(x); }); Object.entries(P).forEach(([id, p]) => Store.patch(id, p)); };
+    if (!l.length) return; UI.imp = null; put(x => x.x);
+    toast(`기록 ${l.length}건을 넣었습니다.`, () => put(x => { if (!x.was) return null; const { id, ...o } = x.was; return o; }));
+  },
+  payOpen: () => { UI.pay = !UI.pay; delete UI.draft.np; render(); }, payDel: d => { const old = pays(); Store.patch('settings', { pays: old.filter((_, i) => i !== +d.n) }); toast('결제수단을 뺐습니다.', () => Store.patch('settings', { pays: old })); },
+  payAdd: () => { const v = $('#np').value.trim(); if (!v) return toast('결제수단 이름을 적어 주세요.'); if (pays().includes(v)) return toast('이미 있는 결제수단입니다.'); delete UI.draft.np; Store.patch('settings', { pays: [...pays(), v] }); toast('더했습니다.'); },
+  fixMove: () => {
+    const l = fixLoose(), add1 = {}, gone = {}, back = {}; if (!l.length) return;
+    l.forEach(({ x, doc }) => { const { id, ...o } = x, f = toFix(x); if (!fixSame(f) && !Object.values(add1).some(y => y.name === f.name && y.amt === f.amt)) add1[uid()] = f; (gone[doc] ??= { i: {} }).i[id] = null; (back[doc] ??= { i: {} }).i[id] = o; });
+    Store.patch('fixed', { i: add1 }); Object.entries(gone).forEach(([k, v]) => Store.patch(k, v));
+    toast(`고정지출 ${l.length}건을 옮겼습니다.`, () => { Store.patch('fixed', { i: Object.fromEntries(Object.keys(add1).map(k => [k, null])) }); Object.entries(back).forEach(([k, v]) => Store.patch(k, v)); });
+  },
   copyAll: () => copy(dump()), copyWeek: () => copy(weekText()), saveFile, paste: () => restore($('#s-paste').value), noTip: () => { UI.noTip = true; render(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset); if (b?.dataset.a === 'bar') showBar(b); });
