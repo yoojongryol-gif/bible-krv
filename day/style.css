@@ -112,3 +112,5 @@ summary{cursor:pointer;color:var(--dim);font-size:calc(14px*var(--fs));min-heigh
 .paste textarea{min-height:130px}.paste .item .chk{align-items:flex-start;padding:4px 0}.paste .chk[aria-pressed=true] span{color:var(--ink)}.paste .chk[aria-pressed=false] span{opacity:.6}.paste .btn{white-space:normal}
 #toast{width:max-content}#toast button{flex:none;padding:0 12px}
 [data-slide],[data-slide] *,.slh,.slh *{touch-action:pan-y}
+#imp .paste+.paste{margin-top:8px}#imp{scroll-margin-top:12px}
+.note{background:var(--cream);border:1px solid var(--creamline);border-radius:16px;padding:12px 14px}
