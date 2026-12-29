@@ -11,6 +11,7 @@ self.addEventListener('fetch', e => {
     return r;
   });
   const saved = () => caches.open(CACHE).then(c => c.match(u.origin + u.pathname));
+  if (e.request.cache === 'reload') return e.respondWith(net()); // 설정의 새로고침: 저장본으로 대신하지 않는다
   e.respondWith(u.pathname.includes('/data/') ? saved().then(r => r || net())
     : net().catch(() => saved().then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });

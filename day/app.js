@@ -13,10 +13,10 @@ const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const items = doc => Object.entries(Store.get(doc).i || {}).filter(([, v]) => v).map(([id, v]) => ({ id, ...v }));
 const btn = (a, label, cls = 'btn2', data = '') => `<button class="${cls}" data-a="${a}" ${data}>${label}</button>`;
-const ICON = { today: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', bible: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M12 6v5M10 8h4', memorize: 'M5 5h14v11H9l-4 4zM9 9h6M9 12h3', notes: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', log: 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z', stat: 'M5 19V11M10 19V5M15 19v-6M20 19V8', health: 'M12 20 5 13a4.5 4.5 0 0 1 7-5.6A4.5 4.5 0 0 1 19 13z', cal: 'M5 6h14v13H5zM5 10h14M9 4v4M15 4v4' };
+const ICON = { today: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', bible: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M12 6v5M10 8h4', memorize: 'M5 5h14v11H9l-4 4zM9 9h6M9 12h3', notes: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3', log: 'M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z', stat: 'M5 19V11M10 19V5M15 19v-6M20 19V8', manage: 'M5 7h8M17 7h2M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 17h2M11 17h8M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0', health: 'M12 20 5 13a4.5 4.5 0 0 1 7-5.6A4.5 4.5 0 0 1 19 13z', cal: 'M5 6h14v13H5zM5 10h14M9 4v4M15 4v4' };
 
 /* ---------- 설정과 소주제 ---------- */
-// 대분류 안의 소분류. 메뉴, 오늘 화면, 관리 화면이 모두 이 표를 따른다
+// 대분류 안의 소분류. 메뉴, 오늘 화면, 설정 화면이 모두 이 표를 따른다
 // 가계부는 다이어리의 가계부 칸과 통계의 가계부에서만 보인다 (오늘, 전체 보기에는 넣지 않는다)
 const GROUP = { 성경: ['read', 'mem', 'note'], 다이어리: ['dday', 'event', 'todo', 'diary', 'routine', 'study'], 건강: ['exercise', 'weight'] };
 const TOPICS = { weight: '몸무게', exercise: '운동', ledger: '가계부', event: '일정', todo: '할일', diary: '일기', dday: '디데이', routine: '루틴', study: '공부' };
@@ -427,7 +427,8 @@ const LOG = {
 const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div><section class="card">${LOG[k]()}</section></div>`; };
 function vSet() {
   const s = set();
-  return `<div class="stack"><div class="row sp"><h1>관리</h1>${btn('go', '닫기', 'btn2', 'data-r="today"')}</div><div class="grid">
+  return `<div class="stack"><div class="row sp"><h1>설정</h1></div>
+  ${window.PWA ? `<section class="card"><h2>앱 새로고침 <small>지금 버전 ${window.PWA.v}</small></h2><small>누르면 최신 화면을 받아 옵니다. 적어 둔 기록은 그대로 남습니다.</small>${btn('refresh', '새로고침', 'btn')}</section>` : ''}<div class="grid">
   <section class="card"><h2>첫 화면에 보일 소주제</h2><small>체크를 풀어도 기록은 지워지지 않습니다.</small>${Object.entries(GROUP).map(([g, ks]) => `<h3>${g}</h3><div>${ks.map(k => chk('topic', HOME[k], on(k), `data-k="${k}"`)).join('')}</div>`).join('')}</section>
   <div class="stack"><section class="card"><h2>성경 1독</h2><label>마칠 날짜<input id="s-goal" type="date" data-set="goal" min="${ymd()}" value="${s.goal}"></label><label>읽는 순서<select id="s-order" data-set="order"><option value="ot" ${s.order === 'ot' ? 'selected' : ''}>구약부터</option><option value="nt" ${s.order === 'nt' ? 'selected' : ''}>신약부터</option></select></label><small>지금 분량은 하루 ${reading().quota}장입니다. 밀리면 남은 날에 맞춰 다시 나눕니다.</small>${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
   <section class="card"><h2>암송과 듣기</h2><label>하루 새 구절<select id="s-per" data-set="per">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option value="${n}" ${n === s.per ? 'selected' : ''}>${n}절</option>`).join('')}</select></label><label>읽어 주는 빠르기<select id="s-rate" data-set="rate">${[[0.7, '느리게'], [0.9, '보통'], [1.1, '조금 빠르게'], [1.3, '빠르게']].map(([n, l]) => `<option value="${n}" ${n === s.rate ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
@@ -463,13 +464,13 @@ function top() {
   const rt = routines(t), left = rt.filter(r => !r.done).length;
   const sync = st.note || (st.mode === 'loading' ? '저장된 기록을 불러오는 중입니다.' : '');
   $('#top').innerHTML = (sync ? `<p id="sync">${esc(sync)}</p>` : '') + (UI.tab !== 'today' ? '' : `<div><div class="row sp"><div><p class="now">${toD(t).getFullYear()}년 ${kd(t)}</p><h1>${hi}</h1></div>${on('routine') ? `<p class="due">오늘 루틴<b>${left ? left + '개 남음' : '모두 완료'}</b></p>` : ''}</div>
-  <div class="row sp wrap" style="margin-top:14px"><div class="seg">${[['day', '금일'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="scope" data-k="${k}" aria-pressed="${UI.scope === k}" style="padding:0 16px">${l}</button>`).join('')}</div><div class="row">${btn('calAdd', '+ 할일', 'btn', 'data-k="todo"')}${btn('go', '관리', 'pill', 'data-r="manage"')}</div></div></div>`);
+  <div class="row sp wrap" style="margin-top:14px"><div class="seg">${[['day', '금일'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="scope" data-k="${k}" aria-pressed="${UI.scope === k}" style="padding:0 16px">${l}</button>`).join('')}</div><div class="row">${btn('calAdd', '+ 할일', 'btn', 'data-k="todo"')}${btn('go', '설정', 'pill', 'data-r="manage"')}</div></div></div>`);
 }
 const VIEW = { today: vToday, bible: vBible, memorize: vMem, notes: vNotes, log: vLog, cal: vCal, health: vCal, stat: vStat, manage: vSet };
 function render() {
   const a = document.activeElement, id = a && a.id, ss = id && a.selectionStart;
   top(); $('#view').innerHTML = VIEW[UI.tab]();
-  $('#nav').innerHTML = [['today', '오늘'], ['bible', '성경'], ['cal', '다이어리'], ['health', '건강'], ['stat', '통계']].map(([k, l]) => `<button data-a="go" data-r="${k}" ${UI.tab === k || (UI.tab === 'log' && home(UI.topic) === k) || (k === 'bible' && /^(memorize|notes)$/.test(UI.tab)) || (k === 'today' && UI.tab === 'manage') ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${l}</button>`).join('');
+  $('#nav').innerHTML = [['today', '오늘'], ['bible', '성경'], ['cal', '다이어리'], ['health', '건강'], ['stat', '통계'], ['manage', '설정']].map(([k, l]) => `<button data-a="go" data-r="${k}" ${UI.tab === k || (UI.tab === 'log' && home(UI.topic) === k) || (k === 'bible' && /^(memorize|notes)$/.test(UI.tab)) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>${l}</button>`).join('');
   if (id) { const e = document.getElementById(id); if (e && e !== document.activeElement) { e.focus({ preventScroll: true }); try { e.setSelectionRange(ss, ss); } catch (x) {} } }
   draw(); if (playing) mark(playing.list[playing.i]?.key);
 }
@@ -491,7 +492,7 @@ function apply() {
 const saveNote = n => Store.patch('note-' + uid(), { d: ymd(), ts: Date.now(), ...n });
 const A = {
   go: d => route(d.r), retry: () => render(), scope: d => { UI.scope = d.k; render(); },
-  bar: () => {}, sv: d => { UI.sv = d.k; render(); }, sf: d => { UI.sf = d.k; render(); scrollTo(0, 0); }, calStat: () => { UI.sf = UI.cf; UI.sd = UI.cd; UI.sv = UI.cv === 'week' ? 'week' : 'month'; route('stat'); },
+  refresh, bar: () => {}, sv: d => { UI.sv = d.k; render(); }, sf: d => { UI.sf = d.k; render(); scrollTo(0, 0); }, calStat: () => { UI.sf = UI.cf; UI.sd = UI.cd; UI.sv = UI.cv === 'week' ? 'week' : 'month'; route('stat'); },
   sMove: d => { UI.sd = statR(+d.n)[0]; render(); },
   cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; render(); }, cf: d => { UI.cf = d.k; UI.edit = UI.addK = null; render(); },
   cd: d => { UI.cd = d.d; UI.edit = UI.addK = null; render(); },
@@ -565,6 +566,18 @@ async function keepBible() {
     if (have < 66) for (const [n] of BOOKS) await fetch(PWA.data + encodeURIComponent(n) + '.json');
   } catch (e) {}
 }
+async function refresh() { // 설정의 새로고침 버튼: 앱 파일을 모두 새로 받은 뒤 다시 연다. 기록과 성경 본문은 건드리지 않는다
+  const b = $('[data-a=refresh]'); if (b) { b.disabled = true; b.textContent = '새로 받는 중입니다'; }
+  try {
+    if (navigator.onLine === false) throw 0;
+    const got = async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw r; return r; };
+    const h = await (await got('./')).text(), l = [...h.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css)(?:\?v=\d+)?)"/g)].map(m => m[1]);
+    await Promise.all(['index.html', ...l].map(got));
+    await navigator.serviceWorker?.getRegistration?.().then(r => r?.update()).catch(() => {});
+    sessionStorage.done = JSON.stringify(UI.draft); location.reload();
+  } catch (e) { render(); toast('새로 받지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+}
+if (window.PWA && sessionStorage.done) { try { Object.assign(UI.draft, JSON.parse(sessionStorage.done)); } catch (e) {} delete sessionStorage.done; render(); toast(`최신 화면입니다. 버전 ${window.PWA.v}`); }
 async function fresh() { // 새로 고친 앱이 올라와 있으면 바꾼다. 적던 글이 있으면 다음에 한다
   try {
     const m = (await (await fetch('index.html', { cache: 'no-store' })).text()).match(/v: (\d+)/), v = m && +m[1];
