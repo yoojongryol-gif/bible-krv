@@ -424,6 +424,9 @@ function wtCard(d) { // 건강: 몸무게는 달력에 넣지 않고 한 달 그
 }
 const md = d => kd(d).replace(/ \(.\)$/, '');
 const span7 = a => { const b = add(a, 6); return `${md(a)} ~ ${a.slice(0, 7) === b.slice(0, 7) ? +b.slice(8) + '일' : md(b)}`; };
+const calHead = (t, v) => `<div class="row sp"><h1>${t}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>`;
+// 다이어리의 모든 칸이 같은 자리에 같은 버튼을 둔다. 어느 칸에서나 다른 칸으로 바로 옮긴다
+const diaTabs = at => `<div class="chips" id="dtabs">${[['', '전체'], ...CALS.cal.filter(k => k !== 'dday').map(k => [k, TOPICS[k]])].map(([k, l]) => `<button data-a="cf" data-k="${k}" aria-pressed="${at === k}">${l}</button>`).join('')}${['work', 'meet', 'dday', 'routine', 'study'].map(k => `<button data-a="go" data-r="log-${k}" aria-pressed="${at === k}">${TOPICS[k]}</button>`).join('')}</div>`;
 function vCal() {
   const d = UI.cd, t = ymd(), y = +d.slice(0, 4), m = +d.slice(5, 7), v = UI.cv, F = cf(), H = UI.tab === 'health', on1 = CAL().filter(shown);
   const w0 = add(d, -toD(d).getDay()), first = d.slice(0, 8) + '01', last = ymd(new Date(y, m, 0));
@@ -446,9 +449,9 @@ function vCal() {
     const two = l => `<section class="stats two">${l.map(([n, x, y]) => `<div><span>${n}</span><b>${x}</b><small>${y}</small></div>`).join('')}</section>`;
     if (F === 'ledger') { const L = [...new Set(R.map(x => x.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)); const s = sum(L, '지출'), f = fixIn(R, true).reduce((s, x) => s + +x.amt, 0); tot = two([['매일 지출', won(s), `${L.filter(x => x.k !== '수입').length}건`], ['고정지출', won(f), ''], ['모두 더한 지출', won(s + f), ''], ['수입', won(sum(L, '수입')), '']]); }
   }
-  return `<div class="stack"><div class="row sp"><h1>${H ? '건강' : '다이어리'}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>
+  return `<div class="stack">${H ? calHead('건강', v) : calHead('다이어리', v) + diaTabs(F)}
   <div class="row sp slh">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
-  ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${TOPICS[k]}</button>`).join('')}${['work', 'meet', 'dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
+  ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : ''}
   ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F === 'ledger' ? `<div class="grid">${fixCard(d.slice(0, 7))}${payBox()}</div>` : ''}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
 }
 
@@ -598,7 +601,7 @@ const LOG = {
   dday: () => form('dday') + (ddays().map(ddRow).join('') || none('시험일이나 기념일을 적으면 며칠 남았는지 오늘 화면에 나옵니다.')),
   study: () => { const d = dues(), x = d.find(y => y.id === UI.card) || d[0]; return (x ? `<div class="quote stack" style="gap:8px"><small>오늘 볼 카드 ${d.length}장</small><h3>${esc(x.q)}</h3>${UI.flip === x.id ? `<p style="white-space:pre-wrap">${esc(x.a)}</p><div class="row">${btn('stu', '아직', 'btn2 grow', `data-id="${x.id}" data-n="0"`)}${btn('stu', '알아요', 'btn grow', `data-id="${x.id}" data-n="1"`)}</div>` : btn('flip', '답 보기', 'btn', `data-id="${x.id}"`)}</div>` : none('오늘 볼 카드가 없습니다.')) + form('study') + items('study').map(y => `<div class="item"><p class="grow">${esc(y.q)}<br><small>다음 복습 ${kd(y.due)}</small></p>${acts('study', y)}</div>`).join(''); }
 };
-const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div>${k === 'work' ? vWork() : k === 'meet' ? vMeet() : k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
+const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack">${g === 'health' ? `<div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', '건강으로', 'pill', 'data-r="health"')}</div>` : calHead('다이어리', '') + diaTabs(k === 'fixed' ? 'ledger' : k) + (k === 'work' && UI.wo ? '' : `<h2>${TOPICS[k]}${CALS.cal.includes(k) && k !== 'dday' ? ' 전체 목록' : ''}</h2>`)}${k === 'work' ? vWork() : k === 'meet' ? vMeet() : k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
 const SIZES = [[0.9, '작게'], [1, '보통'], [1.15, '크게'], [1.3, '더 크게'], [1.45, '최대']];
 // 계정 동기화 칸. 비밀번호는 어디에도 저장하지 않는다
 const when = t => { const d = new Date(t); return (ymd(d) === ymd() ? '오늘' : md(ymd(d))) + ' ' + d.toTimeString().slice(0, 5); };
@@ -840,10 +843,10 @@ function apply() {
 }
 const saveNote = n => Store.patch('note-' + uid(), { d: ymd(), ts: Date.now(), ...n });
 const A = {
-  go: d => route(d.r), retry: () => render(), scope: d => { UI.scope = d.k; render(); },
+  go: d => { if (d.r === 'log-work') UI.wo = ''; route(d.r); }, retry: () => render(), scope: d => { UI.scope = d.k; render(); },
   refresh, bar: () => {}, sv: d => { UI.sv = d.k; render(); }, sf: d => { UI.sf = d.k; render(); scrollTo(0, 0); }, calStat: d => { UI.sf = d.k || UI.cf; UI.sd = UI.cd; UI.sv = UI.cv === 'week' ? 'week' : 'month'; route('stat'); },
   sMove: d => { UI.sd = statR(+d.n)[0]; render(); },
-  cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; render(); }, cf: d => { UI.cf = d.k; endCopy(); UI.edit = UI.addK = null; render(); },
+  cv: d => { UI.cv = d.k; UI.edit = UI.addK = null; CALS[UI.tab] ? render() : route('cal'); }, cf: d => { UI.cf = d.k; endCopy(); UI.edit = UI.addK = null; CALS[UI.tab] ? render() : route('cal'); },
   cd: d => { UI.cd = d.d; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; render(); },
   cMove: d => { slideIn(+d.n); const n = +d.n; delete UI.draft['copy-event-d']; UI.edit = UI.addK = null; if (UI.cv === 'month') { const x = toD(UI.cd), l = new Date(x.getFullYear(), x.getMonth() + n + 1, 0).getDate(); UI.cd = ymd(new Date(x.getFullYear(), x.getMonth() + n, Math.min(x.getDate(), l))); } else UI.cd = add(UI.cd, UI.cv === 'week' ? n * 7 : n); render(); },
   copyEv: d => { endCopy(); UI.edit = UI.addK = null; UI.copy = { k: 'event', x: find('event', d.id) }; render(); document.querySelector('[data-form=event]')?.scrollIntoView({ block: 'center' }); },
