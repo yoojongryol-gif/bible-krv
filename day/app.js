@@ -18,9 +18,9 @@ const ICON = { today: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', bible: 'M5 4h11a3 3 0 0 1
 /* ---------- 설정과 소주제 ---------- */
 // 대분류 안의 소분류. 메뉴, 오늘 화면, 설정 화면이 모두 이 표를 따른다
 // 가계부는 다이어리의 가계부 칸과 통계의 가계부에서만 보인다 (오늘, 전체 보기에는 넣지 않는다)
-const GROUP = { 성경: ['read', 'mem', 'note'], 다이어리: ['dday', 'event', 'todo', 'diary', 'routine', 'study'], 건강: ['exercise', 'weight'] };
-const TOPICS = { weight: '몸무게', exercise: '운동', ledger: '가계부', fixed: '고정지출', event: '일정', todo: '할일', diary: '일기', dday: '디데이', routine: '루틴', study: '공부' };
-const HOME = { read: '성경 1독', mem: '계시록 암송', note: '묵상 기록', weight: '몸무게', exercise: '운동', dday: '디데이', event: '일정', todo: '할일', routine: '루틴', diary: '일기', study: '공부' };
+const GROUP = { 성경: ['read', 'mem', 'note'], 다이어리: ['work', 'dday', 'event', 'todo', 'meet', 'diary', 'routine', 'study'], 건강: ['exercise', 'weight'] };
+const TOPICS = { org: '조직·종목·회의 이름', work: '업무판', meet: '회의·메모', jot: '메모', weight: '몸무게', exercise: '운동', ledger: '가계부', fixed: '고정지출', event: '일정', todo: '할일', diary: '일기', dday: '디데이', routine: '루틴', study: '공부' };
+const HOME = { read: '성경 1독', mem: '계시록 암송', note: '묵상 기록', weight: '몸무게', exercise: '운동', dday: '디데이', event: '일정', todo: '할일', work: '업무판', meet: '회의·메모', routine: '루틴', diary: '일기', study: '공부' };
 const set = () => ({ goal: '2027-12-31', order: 'ot', per: 3, rate: 0.9, font: 19, fs: 1, hide: {}, ...Store.get('settings') });
 const on = k => !set().hide[k];
 const UI = { tab: 'today', topic: 'routine', sv: 'month', sd: ymd(), sf: '', cd: ymd(), cv: 'month', cf: '', addK: null, ptOff: {}, scope: 'day', month: ymd().slice(0, 7), b: 65, c: 0, sel: [], stage: 1, hide: 1, q: null, edit: null, draft: {}, open: new Set() };
@@ -90,6 +90,10 @@ const SHORT = ['sh', '달력에 보일 짧은 이름 (안 적어도 됩니다)',
 const PAYS = ['신한카드', '국민카드', '신한 체크카드', '계좌이체', '현금'];
 const pays = () => set().pays || PAYS;
 const payOpt = v => ['', ...pays(), ...(v && !pays().includes(v) ? [v] : [])]; // 예전에 손으로 적은 이름도 그대로 둔다
+const ORGK = ['조직', '종목', '회의'], ST = ['해야 할 일', '지시함', '진행 중', '점검', '막힘', '완료'], EMPTY = '공석', ETC = '공통';
+const orgs = k => items('org').filter(x => k ? x.kind === k : x.kind !== '회의').sort((a, b) => (+a.no || 999) - (+b.no || 999) || ORGK.indexOf(a.kind) - ORGK.indexOf(b.kind) || a.name.localeCompare(b.name));
+const orgOpt = v => ['', ...orgs().map(x => x.name), ...(v && !orgs().some(x => x.name === v) ? [v] : [])];
+const kindOpt = v => ['회의록', ...orgs('회의').map(x => x.name), ...(v && v !== '회의록' && !orgs('회의').some(x => x.name === v) ? [v] : [])];
 const FORMS = {
   weight: { doc: () => 'weight', id: x => x.d, f: [['d', '날짜', 'date'], ['kg', '몸무게(kg)', 'number', 'step="0.1" min="20" max="300" inputmode="decimal"']] },
   exercise: { doc: x => 'ex-' + x.d.slice(0, 4), f: [['d', '날짜', 'date'], ['name', '종목', 'text', 'placeholder="예: 스쿼트"'], ['min', '시간(분)', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['sets', '세트', 'number', 'min="0" inputmode="numeric" data-opt="1"'], ['memo', '메모', 'text', 'data-opt="1"', 1]] },
@@ -100,9 +104,13 @@ const FORMS = {
   diary: { doc: x => 'dia-' + x.d.slice(0, 7), id: x => x.d, f: [['d', '날짜', 'date'], ['text', '오늘 하루', 'area', '', 1]] },
   dday: { doc: () => 'dday', f: [['title', '이름', 'text', 'placeholder="예: 시험, 결혼기념일"', 1], ['d', '날짜', 'date'], ['kind', '세는 방법', ['남은 날', '매년', '시작한 날부터']]] },
   routine: { doc: () => 'routine', f: [['name', '루틴 이름', 'text', 'placeholder="예: 독서"', 1]] },
+  org: { doc: () => 'org', f: [['name', '이름', 'text', 'maxlength="30"', 1], ['kind', '구분', ORGK], ['who', '담당자', 'text', 'data-opt="1" maxlength="30" placeholder="비었으면 공석"'], ['no', '보이는 차례', 'number', 'min="1" inputmode="numeric" data-opt="1"'], ['memo', '상태나 메모', 'text', 'data-opt="1" maxlength="200" placeholder="예: 3월 시작 예정"', 1], ['duty', '맡은 업무 (한 줄에 하나)', 'area', 'data-opt="1"', 1]], more: ['duty', 'no'] },
+  work: { doc: () => 'work', f: [['title', '업무', 'text', '', 1], ['org', '조직·종목', orgOpt, 'data-opt="1"'], ['who', '담당자', 'text', 'data-opt="1" maxlength="30"'], ['st', '단계', ST], ['o', '지시한 날', 'date', 'data-opt="1"'], ['due', '마감일', 'date', 'data-opt="1"'], ['chk', '다음 점검일', 'date', 'data-opt="1"'], ['memo', '자세한 내용', 'area', 'data-opt="1"', 1]], more: ['st', 'o', 'chk', 'memo'] },
+  meet: { doc: x => 'mtg-' + x.d.slice(0, 7), f: [['title', '제목', 'text', '', 1], ['d', '날짜', 'date'], ['kind', '회의', kindOpt], ['who', '참석자', 'text', 'data-opt="1"', 1], ['text', '회의 내용', 'area', 'data-opt="1" class="tall"', 1], ['dec', '결정한 것 (한 줄에 하나)', 'area', 'data-opt="1"', 1], ['task', '할 일 (한 줄에 하나)', 'area', 'data-opt="1" placeholder="예: 1월 5일까지 장소 예약 (담당: 홍길동)"', 1]], more: ['who', 'dec', 'task'] },
+  jot: { doc: x => 'jot-' + x.d.slice(0, 7), f: [['title', '제목', 'text', '', 1], ['d', '날짜', 'date'], ['text', '메모', 'area', 'class="tall"', 1]] },
   study: { doc: () => 'study', f: [['q', '앞면(질문)', 'text', '', 1], ['a', '뒷면(답)', 'area', '', 1]] }
 };
-const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', fixed: '고정지출 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', dday: '디데이 저장', routine: '루틴 추가', study: '카드 추가' };
+const LABEL = { weight: '몸무게 저장', exercise: '운동 저장', ledger: '내역 저장', fixed: '고정지출 저장', event: '일정 저장', todo: '할일 추가', diary: '일기 저장', dday: '디데이 저장', routine: '루틴 추가', study: '카드 추가', org: '이름 저장', work: '업무 저장', meet: '회의록 저장', jot: '메모 저장' };
 function pastPick() { // 전에 적은 일정: 같은 일정은 한 번만, 최근 것부터
   if (!UI.pick) return btn('pick1', '지난 일정 불러오기', 'btn2 full') + (UI.copy ? '' : btn('pasteEv', '복사한 글 붙여 넣기', 'btn2 full'));
   const q = (UI.draft.pq || '').trim(), seen = new Set(), t = ymd();
@@ -203,15 +211,15 @@ function form(k, pre = 'f', date = ymd()) {
   if (k === 'event' && UI.paste && !UI.edit && !UI.copy) return pasteBox(date);
   const F = FORMS[k], ed = UI.edit?.k === k ? UI.edit.x : null;
   const cp = !ed && UI.copy?.k === k ? UI.copy.x : null; // 복사한 상태: 내용은 채우고 날짜는 지금 고른 날로 둔다
-  const val = n => cp ? n === 'd' ? (pre === 'f' ? (UI.copy.load ? ymd() : cp.d) : date) : cp[n] ?? '' : ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : '';
+  const val = n => cp ? n === 'd' ? (pre === 'f' ? (UI.copy.load ? ymd() : cp.d) : date) : cp[n] ?? '' : ed ? ed[n] ?? '' : n === 'd' || (n === 'due' && pre[0] === 'c') ? date : k === 'work' && n === 'org' && UI.wo && UI.wo !== ETC ? UI.wo : k === 'meet' && n === 'kind' && UI.mk && UI.mk !== '메모' ? UI.mk : '';
   const sel = t => typeof t === 'function';
-  return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${cp ? `<p class="full dim"><b>${esc(cp.title)}</b> 일정을 ${UI.copy.load ? '불러왔습니다. 날짜를 확인하고 추가해 주세요.' : '복사했습니다. 날짜나 내용을 바꿔 저장하면 새 일정이 하나 더 생깁니다.'}</p>` : ''}${k === 'event' && !ed && (!cp || UI.copy.load) ? pastPick() : ''}${F.f.map(([n, l, t, at = '', full]) => {
+  return `<form class="form" data-form="${k}" data-pre="${pre}" novalidate>${cp ? `<p class="full dim"><b>${esc(cp.title)}</b> 일정을 ${UI.copy.load ? '불러왔습니다. 날짜를 확인하고 추가해 주세요.' : '복사했습니다. 날짜나 내용을 바꿔 저장하면 새 일정이 하나 더 생깁니다.'}</p>` : ''}${k === 'event' && !ed && (!cp || UI.copy.load) ? pastPick() : ''}${(fs => { const m = F.more || [], a = fs.filter(([n]) => !m.includes(n)), z = fs.filter(([n]) => m.includes(n)), used = z.some(x => x[2]); return a.map(x => x[1]).join('') + (z.length ? `<details class="fold full" ${used || FD['m-' + k] ? 'open' : ''} data-fold="${used ? '' : 'm-' + k}"><summary>더 적기 <small>${F.f.filter(([n]) => m.includes(n)).map(x => x[1].replace(/ \(.*/, '')).join(', ')}</small></summary><div class="form">${z.map(x => x[1]).join('')}</div></details>` : ''); })(F.f.map(([n, l, t, at = '', full]) => {
     const id = cp ? `copy-${k}-${n}` : `${pre}-${k}-${n}${ed ? '-' + ed.id : ''}`, v = UI.draft[id] ?? val(n);
-    const el = Array.isArray(t) || sel(t) ? `<select id="${id}" data-n="${n}" ${sel(t) ? at : ''}>${(sel(t) ? t(v) : t).map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o) || '고르지 않음'}</option>`).join('')}</select>`
+    const el = Array.isArray(t) || sel(t) ? `<select id="${id}" data-n="${n}" ${sel(t) ? at : ''}>${(sel(t) ? t(v) : t).map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o) || (n === 'org' ? ETC : '고르지 않음')}</option>`).join('')}</select>`
       : t === 'area' ? `<textarea id="${id}" data-n="${n}" ${at}>${esc(v)}</textarea>`
       : `<input id="${id}" data-n="${n}" type="${t}" ${at} value="${esc(v)}">`;
-    return `<label class="${full ? 'full' : ''}">${l}${el}</label>`;
-  }).join('')}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : cp ? (UI.copy.load ? '일정 추가' : '복사한 일정 추가') : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : cp ? btn('endCopy', '닫기') : ''}</div></form>`;
+    return [n, `<label class="${full ? 'full' : ''}">${l}${el}</label>`, !!v && !(k === 'org' && n === 'no')];
+  }))}<div class="row full"><button class="btn grow">${ed ? '고친 내용 저장' : cp ? (UI.copy.load ? '일정 추가' : '복사한 일정 추가') : LABEL[k]}</button>${ed ? btn('cancelEdit', '취소') : cp ? btn('endCopy', '닫기') : ''}</div></form>`;
 }
 function endCopy() { UI.copy = null; UI.paste = false; UI.ptOff = {}; UI.pick = false; delete UI.draft.pq; Object.keys(UI.draft).filter(k => k.startsWith('copy-')).forEach(k => delete UI.draft[k]); }
 function submit(fm) {
@@ -235,6 +243,12 @@ function submit(fm) {
     if (ed && +ed.amt !== x.amt && ed.from < m) { x.from = m; Store.patch('fixed', { i: { [id]: { to: prevM(m) }, [uid()]: x } }); return toast('이번 달부터 새 금액으로 바뀝니다.'); }
   }
   if (ed && (F.doc(ed) !== F.doc(x) || ed.id !== id)) Store.patch(F.doc(ed), { i: { [ed.id]: null } });
+  if (k === 'org') { // 이름을 바꾸면 그 이름으로 적은 업무와 회의록도 함께 바꾼다
+    if (items('org').some(y => y.name === x.name && y.id !== id)) return toast('같은 이름이 이미 있습니다.');
+    if (ed && ed.name !== x.name) { const I = {}; if (ed.kind !== '회의') items('work').filter(y => y.org === ed.name).forEach(y => I[y.id] = { org: x.name }); if (Object.keys(I).length) Store.patch('work', { i: I }); else if (ed.kind === '회의') Store.ids('mtg-').forEach(doc => { const J = {}; items(doc).filter(y => y.kind === ed.name).forEach(y => J[y.id] = { kind: x.name }); if (Object.keys(J).length) Store.patch(doc, { i: J }); }); if (UI.wo === ed.name) UI.wo = x.name; if (UI.mk === ed.name) UI.mk = x.name; }
+  }
+  if (k === 'work') { if (x.st === '지시함' && !x.o) x.o = ymd(); x.done = x.st === '완료' ? ed?.done || ymd() : null; }
+  if (/^(meet|jot)$/.test(k)) { if (ed?.pin) x.pin = ed.pin; if (!ed) x.pin = null; UI.mo = id; UI.ex = null; keepDraft(); }
   if (k === 'study' && !ed) { x.l = 0; x.due = ymd(); }
   Store.patch(F.doc(x), { i: { [id]: x, ...(k === 'exercise' && id !== 'ck-' + x.d && items(F.doc(x)).some(y => y.id === 'ck-' + x.d) ? { ['ck-' + x.d]: null } : {}) } });
   if (x.d && k === 'ledger') UI.month = x.d.slice(0, 7);
@@ -292,6 +306,10 @@ const dues = () => items('study').filter(x => (x.due || '') <= ymd());
 /* ---------- 조각 화면 ---------- */
 const card = (t, sub, body, go = '') => `<section class="card"><header><h2>${t} <small>${sub}</small></h2>${go}</header>${body}</section>`;
 const more = (r, l = '열기') => btn('go', l, 'link', `data-r="${r}"`);
+// 접고 펼치는 칸: 펼친 상태는 이 기기에만 기억한다
+const FD = (() => { try { return JSON.parse(localStorage.getItem('myday.fold')) || {}; } catch (e) { return {}; } })();
+const fold = (key, head, body, open, cls = '') => `<details class="fold ${cls}" data-fold="${esc(key)}" ${FD[key] ?? open ? 'open' : ''}><summary>${head}</summary>${body}</details>`;
+document.addEventListener('toggle', e => { const k = e.target.dataset?.fold; if (!k || (FD[k] ?? null) === e.target.open || !e.target.isConnected) return; FD[k] = e.target.open; try { localStorage.setItem('myday.fold', JSON.stringify(FD)); } catch (x) {} }, true);
 const none = t => `<p class="dim">${t}</p>`;
 const chk = (a, label, d, data) => `<button class="chk" aria-pressed="${!!d}" data-a="${a}" ${data}><span>${label}</span></button>`;
 const chapRow = ([b, c]) => `<div class="item">${chk('readChk', refName(b, c), readMap()[b + '-' + c], `data-b="${b}" data-c="${c}"`)}${btn('openCh', '읽기', 'link', `data-b="${b}" data-c="${c}"`)}</div>`;
@@ -312,6 +330,7 @@ function vToday() {
   if (on('mem') && mm.due.length) F.push(['복습할 날', `계시록 ${mm.due.length}절 복습`, '새 구절보다 먼저 하면 좋아요', 'goMem', '']);
   else if (on('mem') && mm.next.length) F.push(['오늘 암송', `계시록 ${mm.next[0][0]}장 ${mm.next[0][1]}절`, `새 구절 ${mm.next.length}절`, 'goMem', '']);
   if (on('todo')) lt.slice(0, 1).forEach(x => F.push([gap(x.due, t) + '일 지남', esc(x.title), lt.length > 1 ? `지난 할일 ${lt.length}건` : '할일', 'go', 'data-r="log-todo"']));
+  if (on('work')) (w => w.length && F.push(['점검', esc(w[0].title), w.length > 1 ? `챙길 업무 ${w.length}건` : '챙길 업무', 'go', 'data-r="log-work"']))(wNeed());
   if (on('note') && F.length < 3 && !notes().some(n => n.d === t)) F.push(['묵상', '오늘의 묵상 적기', '느낀 점을 한 줄이라도', 'go', 'data-r="notes"']);
   const C = {
     read: () => card('성경 1독', `${rd.done.length} / 1,189장`, `<div class="shelf" aria-hidden="true">${BOOKS.map((x, b) => `<i style="--h:${rd.done.filter(y => y[0] === b).length / x[2] * 100}%"></i>`).join('')}</div>` + (day ? rd.list.map(chapRow).join('') || none('오늘 읽을 장을 모두 읽었어요.') : `<p>${D.length}일 동안 <b>${Object.values(readMap()).filter(d => d && inR(d, R)).length}장</b> 읽었어요.</p>`) + `<div class="row sp"><small>하루 ${rd.quota}장, ${kd(rd.end)}까지</small>${btn('goPlan', '정하기', 'link')}</div>`, more('bible')),
@@ -323,6 +342,8 @@ function vToday() {
     weight: () => card('몸무게', w ? kd(w.d) : '', (w ? `<p><span class="big">${w.kg}kg</span> ${prev ? `<small>지난 기록보다 ${(w.kg - prev.kg > 0 ? '+' : '') + (w.kg - prev.kg).toFixed(1)}kg</small>` : ''}</p>` + chart(ws) : '') + form('weight', 'h'), more('health')),
     exercise: () => { const l = exAll().filter(x => inR(x.d, R) && !isCk(x)); return card('운동', `${+t.slice(5, 7)}월 ${exOn(monR(t))}일`, (day ? exRow(t) : `<p>${D.length}일 동안 <b>${exOn(R)}일</b> 운동했어요.</p>`) + l.slice(0, 4).map(x => `<div class="item"><p>${esc(x.name)} <small>${[x.min && x.min + '분', x.sets && x.sets + '세트'].filter(Boolean).join(', ')}</small></p></div>`).join(''), more('health')); },
     diary: () => { const x = items('dia-' + t.slice(0, 7)).find(x => x.d === t); return card('일기', kd(t), x ? `<p style="white-space:pre-wrap">${esc(x.text.slice(0, 160))}</p>` : none('아직 쓰지 않았어요.'), more('log-diary', '쓰기')); },
+    work: () => { const l = wNeed(), o = works().filter(wOpen).length; return o || orgs().length ? card('업무판', `진행 ${o}건`, `<div>${l.slice(0, 5).map(x => `<div class="item"><button class="wh grow" data-a="wGo" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><small>${[esc(wOf(x)), wLate(x) ? '마감 지남' : x.st === '막힘' ? '막힘' : '점검할 일'].join(' · ')}</small></button></div>`).join('') || none('오늘 점검할 업무가 없습니다.')}</div>`, more('log-work')) : ''; },
+    meet: () => { const l = meets().slice(0, 3); return l.length ? card('회의·메모', '', `<div>${l.map(x => `<div class="item"><button class="wh grow" data-a="mGo" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><small>${md(x.d)} · ${esc(x.kind)}</small></button></div>`).join('')}</div>`, more('log-meet')) : ''; },
     study: () => card('공부', `복습 ${dues().length}장`, none(items('study').length ? `카드 ${items('study').length}장 중 오늘 볼 카드 ${dues().length}장` : '외우고 싶은 내용을 카드로 만들어 보세요.'), more('log-study'))
   };
   const stats = [['read', '성경 1독', pct(rd.done.length, 1189) + '%', `오늘 ${rd.today.length} / ${rd.list.length}장`, 'bible'], ['mem', '계시록 암송', mm.learned.length + '절', `404절 중 ${pct(mm.learned.length, 404)}%`, 'memorize'], ['routine', '오늘 루틴', `${dn} / ${rt.length}`, '아래에서 체크', 'log-routine'], ['weight', '몸무게', w ? w.kg + 'kg' : '아직 없음', w ? kd(w.d) : '아래에서 입력', 'log-weight']].filter(x => on(x[0])).slice(0, 4);
@@ -330,7 +351,7 @@ function vToday() {
   ${day && F.length ? `<section class="first"><h2>먼저 챙길 것</h2><div>${F.slice(0, 3).map(f => `<button data-a="${f[3]}" ${f[4]}><i class="tag warm">${f[0]}</i><b>${f[1]}</b><small>${f[2]}</small></button>`).join('')}</div></section>` : ''}
   ${dd.length ? `<section class="dd" aria-label="디데이">${dd.slice(0, 4).map(x => `<button data-a="go" data-r="log-dday"><b>${x.txt}</b><span>${esc(x.title)}</span></button>`).join('')}</section>` : ''}
   <section class="stats">${stats.map(s => `<button data-a="go" data-r="${s[4]}"><span>${s[1]}</span><b>${s[2]}</b><small>${s[3]}</small></button>`).join('')}</section>
-  ${Object.entries(GROUP).map(([g, ks]) => { const l = ks.filter(k => C[k] && on(k)); return l.length ? `<h2 class="gh">${g}</h2><div class="grid">${l.map(k => C[k]()).join('')}</div>` : ''; }).join('')}</div>`;
+  ${Object.entries(GROUP).map(([g, ks]) => { const l = ks.filter(k => C[k] && on(k)).map(k => C[k]()).filter(Boolean); return l.length ? fold('t-' + g, `<h2 class="gh">${g}</h2>`, `<div class="grid">${l.join('')}</div>`, true, 'big1') : ''; }).join('')}</div>`;
 }
 
 /* ---------- 다이어리와 건강: 날짜로 보고 적는다 ---------- */
@@ -427,7 +448,7 @@ function vCal() {
   }
   return `<div class="stack"><div class="row sp"><h1>${H ? '건강' : '다이어리'}</h1><div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div></div>
   <div class="row sp slh">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
-  ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${TOPICS[k]}</button>`).join('')}${['dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
+  ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : `<div class="chips"><button data-a="cf" data-k="" aria-pressed="${!F}">전체</button>${CAL().filter(k => k !== 'dday').map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${F === k}">${TOPICS[k]}</button>`).join('')}${['work', 'meet', 'dday', 'routine', 'study'].map(k => btn('go', TOPICS[k], '', `data-r="log-${k}"`)).join('')}</div>`}
   ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F === 'ledger' ? `<div class="grid">${fixCard(d.slice(0, 7))}${payBox()}</div>` : ''}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
 }
 
@@ -577,7 +598,7 @@ const LOG = {
   dday: () => form('dday') + (ddays().map(ddRow).join('') || none('시험일이나 기념일을 적으면 며칠 남았는지 오늘 화면에 나옵니다.')),
   study: () => { const d = dues(), x = d.find(y => y.id === UI.card) || d[0]; return (x ? `<div class="quote stack" style="gap:8px"><small>오늘 볼 카드 ${d.length}장</small><h3>${esc(x.q)}</h3>${UI.flip === x.id ? `<p style="white-space:pre-wrap">${esc(x.a)}</p><div class="row">${btn('stu', '아직', 'btn2 grow', `data-id="${x.id}" data-n="0"`)}${btn('stu', '알아요', 'btn grow', `data-id="${x.id}" data-n="1"`)}</div>` : btn('flip', '답 보기', 'btn', `data-id="${x.id}"`)}</div>` : none('오늘 볼 카드가 없습니다.')) + form('study') + items('study').map(y => `<div class="item"><p class="grow">${esc(y.q)}<br><small>다음 복습 ${kd(y.due)}</small></p>${acts('study', y)}</div>`).join(''); }
 };
-const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div>${k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
+const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div>${k === 'work' ? vWork() : k === 'meet' ? vMeet() : k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
 const SIZES = [[0.9, '작게'], [1, '보통'], [1.15, '크게'], [1.3, '더 크게'], [1.45, '최대']];
 // 계정 동기화 칸. 비밀번호는 어디에도 저장하지 않는다
 const when = t => { const d = new Date(t); return (ymd(d) === ymd() ? '오늘' : md(ymd(d))) + ' ' + d.toTimeString().slice(0, 5); };
@@ -615,11 +636,11 @@ function vSet() {
 }
 function weekText() {
   const t = ymd(), R = [add(t, -6), t], rd = Object.values(readMap()).filter(d => d && inR(d, R)).length, mm = memo(), w = wts().filter(x => inR(x.d, R)), l = [...new Set(days(R).map(d => d.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)), ex = exAll().filter(x => inR(x.d, R));
-  return [`최근 7일 (${R[0]} ~ ${R[1]})`, `성경: ${rd}장 읽음, 전체 ${reading().done.length}/1189장`, `계시록 암송: ${mm.learned.length}/404절, 복습 대기 ${mm.due.length}절`, `묵상: ${notes().filter(n => inR(n.d, R)).map(n => (n.ref || n.d) + ' - ' + n.text).join(' / ') || '없음'}`, `몸무게: ${w.map(x => x.d + ' ' + x.kg + 'kg').join(', ') || '없음'}`, `운동: ${ex.map(x => x.d + ' ' + x.name + (x.min ? ' ' + x.min + '분' : '')).join(', ') || '없음'}`, `매일 지출 ${won(sum(l, '지출'))}, 고정지출 매달 ${won(fixSum(t.slice(0, 7)))}, 수입 ${won(sum(l, '수입'))}`, `남은 할일: ${todos().filter(x => !x.done).map(x => x.title).join(', ') || '없음'}`].join('\n');
+  return [`최근 7일 (${R[0]} ~ ${R[1]})`, `성경: ${rd}장 읽음, 전체 ${reading().done.length}/1189장`, `계시록 암송: ${mm.learned.length}/404절, 복습 대기 ${mm.due.length}절`, `묵상: ${notes().filter(n => inR(n.d, R)).map(n => (n.ref || n.d) + ' - ' + n.text).join(' / ') || '없음'}`, `몸무게: ${w.map(x => x.d + ' ' + x.kg + 'kg').join(', ') || '없음'}`, `운동: ${ex.map(x => x.d + ' ' + x.name + (x.min ? ' ' + x.min + '분' : '')).join(', ') || '없음'}`, `매일 지출 ${won(sum(l, '지출'))}, 고정지출 매달 ${won(fixSum(t.slice(0, 7)))}, 수입 ${won(sum(l, '수입'))}`, `진행 업무: ${works().filter(wOpen).map(x => `${x.title}(${[x.org, x.st].filter(Boolean).join(', ')})`).join(', ') || '없음'}`, `남은 할일: ${todos().filter(x => !x.done).map(x => x.title).join(', ') || '없음'}`].join('\n');
 }
 const dump = () => JSON.stringify({ app: '나의 하루', version: 1, exported: ymd(), data: Store.all() }, null, 1);
 // 다른 곳에서 만들어 온 기록("docs" 형식): 바로 덮어쓰지 않고, 앱 모양에 맞춘 뒤 이미 있는 것과 견주어 고르게 한다
-const INK = d => ({ weight: 'weight', event: 'event', todo: 'todo', dday: 'dday', fixed: 'fixed' })[d] || (/^ex-/.test(d) ? 'exercise' : /^led-/.test(d) ? 'ledger' : /^dia-/.test(d) ? 'diary' : null);
+const INK = d => ({ weight: 'weight', event: 'event', todo: 'todo', dday: 'dday', fixed: 'fixed', org: 'org', work: 'work' })[d] || (/^ex-/.test(d) ? 'exercise' : /^led-/.test(d) ? 'ledger' : /^dia-/.test(d) ? 'diary' : /^mtg-/.test(d) ? 'meet' : /^jot-/.test(d) ? 'jot' : null);
 function readRecords(docs) {
   const out = []; let skip = 0;
   const day = v => /^\d{4}-\d\d-\d\d$/.test(v) && ymd(toD(v)) === v, KD = { out: '지출', expense: '지출', in: '수입', income: '수입' };
@@ -641,9 +662,10 @@ function readRecords(docs) {
       if (bad) { skip++; continue; }
       if (k === 'todo' && day(o.done)) x.done = o.done;
       if (k === 'fixed') { x.from = /^\d{4}-\d\d$/.test(o.from) ? o.from : ymd().slice(0, 7); x.to = /^\d{4}-\d\d$/.test(o.to) ? o.to : ''; }
-      const id = FORMS[k].id ? FORMS[k].id(x) : /^[\w-]{1,60}$/.test(id0) && !/^__/.test(id0) ? id0 : uid(), old = items(FORMS[k].doc(x)), same = {
+      const id = FORMS[k].id ? FORMS[k].id(x) : /^[\w-]{1,60}$/.test(id0) && !/^__/.test(id0) ? (k === 'org' && items('org').find(y => y.name === x.name)?.id) || id0 : uid(), old = items(FORMS[k].doc(x)), same = {
         weight: y => y.d === x.d && +y.kg === x.kg, exercise: y => y.d === x.d && y.name === x.name && +y.min === +x.min, ledger: y => y.d === x.d && y.k === x.k && +y.amt === x.amt && (y.memo || '') === x.memo,
-        event: y => y.title === x.title && (y.s || '') === x.s && (y.d === x.d || (y.rep === x.rep && occurs(y, x.d))), todo: y => y.title === x.title && (y.due || '') === x.due, dday: y => y.title === x.title && y.d === x.d, diary: y => y.text === x.text, fixed: y => y.name === x.name && +y.amt === x.amt && !y.to
+        event: y => y.title === x.title && (y.s || '') === x.s && (y.d === x.d || (y.rep === x.rep && occurs(y, x.d))), todo: y => y.title === x.title && (y.due || '') === x.due, dday: y => y.title === x.title && y.d === x.d, diary: y => y.text === x.text, fixed: y => y.name === x.name && +y.amt === x.amt && !y.to,
+        org: y => y.name === x.name && (y.who || '') === x.who && (y.memo || '') === x.memo && (y.duty || '') === x.duty && y.kind === x.kind, work: y => y.title === x.title && (y.org || '') === x.org, meet: y => y.title === x.title && y.d === x.d, jot: y => y.title === x.title && y.d === x.d
       }[k], was = old.find(y => y.id === id);
       const st = old.some(same) ? 'same' : was ? 'diff' : 'new';
       out.push({ k, id, x, st, was, on: st === 'new' || (st === 'diff' && k === 'ledger' && !['지출', '수입'].includes(was.k)) });
@@ -651,7 +673,7 @@ function readRecords(docs) {
   }
   return { l: out.sort((a, b) => (a.x.d || a.x.due || '9').localeCompare(b.x.d || b.x.due || '9')), skip };
 }
-const inText = { weight: x => x.kg + 'kg', exercise: x => esc(x.name) + (x.min ? ` ${x.min}분` : ''), ledger: x => `${x.k === '수입' ? '+' : ''}${won(x.amt)} ${esc(x.memo || x.cat)}`, fixed: x => `${won(x.amt)} ${esc(x.name)}`, event: x => `${x.s} ${esc(x.title)}${x.rep !== '없음' ? ' ' + x.rep : ''}`, todo: x => esc(x.title), dday: x => esc(x.title), diary: x => esc(x.text.slice(0, 40)) };
+const inText = { weight: x => x.kg + 'kg', exercise: x => esc(x.name) + (x.min ? ` ${x.min}분` : ''), ledger: x => `${x.k === '수입' ? '+' : ''}${won(x.amt)} ${esc(x.memo || x.cat)}`, fixed: x => `${won(x.amt)} ${esc(x.name)}`, event: x => `${x.s} ${esc(x.title)}${x.rep !== '없음' ? ' ' + x.rep : ''}`, todo: x => esc(x.title), dday: x => esc(x.title), diary: x => esc(x.text.slice(0, 40)), org: x => `${esc(x.kind)} ${esc(x.name)}${x.who || x.memo ? ` <small>${esc([x.who, x.memo].filter(Boolean).join(', '))}</small>` : ''}${x.duty ? ` <small>맡은 업무 ${duty(x).length}가지</small>` : ''}`, work: x => `${esc(x.title)} <small>${esc([x.org, x.st].filter(Boolean).join(', '))}</small>`, meet: x => esc(x.title), jot: x => esc(x.title) };
 function inView() {
   const { l, skip } = UI.imp, n = l.filter(x => x.on).length, ks = Object.keys(TOPICS).filter(k => l.some(x => x.k === k));
   return `<section class="card" id="imp"><h2>넣을 기록 고르기</h2><small>눌러서 빼거나 넣을 수 있습니다. 이미 있는 기록은 빼 두었습니다.</small>${ks.map(k => { const g = l.map((x, i) => [x, i]).filter(([x]) => x.k === k), c = g.filter(([x]) => x.on); return `<div class="paste"><div class="row sp"><h3>${TOPICS[k]} ${c.length} / ${g.length}건</h3>${btn('impAll', c.length ? '모두 빼기' : '모두 넣기', 'link', `data-k="${k}"`)}</div>${k === 'ledger' && c.length ? `<p class="dim">고른 지출 ${won(sum(c.map(([x]) => x.x), '지출'))}</p>` : k === 'fixed' && c.length ? `<p class="dim">한 달에 ${won(c.reduce((s, [x]) => s + x.x.amt, 0))}</p>` : ''}${g.map(([x, i]) => `<div class="item">${chk('impTog', `${inText[k](x.x)}<br><small>${k === 'fixed' ? `매달 ${x.x.day || 1}일, ${+x.x.from.slice(5)}월부터` : x.x.d || x.x.due ? kd(x.x.d || x.x.due) : '날짜 없음'}${x.st === 'same' ? ', 이미 있습니다' : x.st === 'diff' ? `, <b class="danger">지금은 ${inText[k](x.was)}</b>` : ''}</small>`, x.on, `data-n="${i}"`)}</div>`).join('')}</div>`; }).join('')}${skip ? `<small>읽을 수 없는 ${skip}건은 뺐습니다.</small>` : ''}${n ? btn('impAdd', `기록 ${n}건 넣기`, 'btn') : none('새로 넣을 기록이 없습니다.')}${btn('impEnd', '닫기')}</section>`;
@@ -679,6 +701,98 @@ async function saveFile(old, tag) {
 }
 const tip = () => window.PWA && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !UI.noTip ? `<section class="card"><h2>홈 화면에 앱으로 설치하기</h2><p>사파리 아래쪽 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고르세요. 기록은 설치한 앱에서 시작해야 그대로 이어집니다.</p>${btn('noTip', '닫기')}</section>` : '';
 async function copy(s) { try { await navigator.clipboard.writeText(s); toast('복사했습니다.'); } catch (e) { toast('복사하지 못했습니다. 다시 눌러 주세요.'); } }
+
+/* ---------- 회의·메모와 업무판: 이름(조직, 종목, 회의)은 사용자가 앱에서 정한다. 여기에는 아무 이름도 적지 않는다 ---------- */
+const works = () => items('work').sort((a, b) => (a.st === '완료') - (b.st === '완료') || (a.due || '9').localeCompare(b.due || '9') || (a.chk || '9').localeCompare(b.chk || '9'));
+const wOpen = x => x.st !== '완료', wLate = x => wOpen(x) && x.due && x.due < ymd(), wChk = x => wOpen(x) && ((x.chk && x.chk <= ymd()) || x.st === '점검');
+const wlogs = id => items('wlog').filter(x => x.w === id).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+const wOf = x => x.org || ETC, wWho = x => x.who || (o => o?.who && o.who !== EMPTY ? o.who : '')(items('org').find(o => o.name === x.org));
+const wNeed = () => works().filter(x => wLate(x) || wChk(x) || (wOpen(x) && x.st === '막힘'));
+const wRow = (x, tag) => {
+  const open = UI.wk === x.id, who = wWho(x), lg = open ? wlogs(x.id) : [];
+  return `<div class="wi"><button class="wh" data-a="wk" data-id="${esc(x.id)}" aria-expanded="${open}"><span class="row wrap"><i class="tag ${x.st === '막힘' ? 'bad' : x.st === '점검' ? 'warm' : x.st === '완료' ? 'off' : ''}">${x.st}</i>${tag ? `<small>${esc(wOf(x))}</small>` : ''}</span><b>${esc(x.title)}</b><small>${[who && esc(who), wOpen(x) && x.due && `<span class="${wLate(x) ? 'danger' : ''}">${wLate(x) ? `마감 ${gap(x.due, ymd())}일 지남` : '마감 ' + md(x.due)}</span>`, wOpen(x) && x.chk && `<span class="${x.chk <= ymd() ? 'danger' : ''}">점검 ${x.chk === ymd() ? '오늘' : md(x.chk)}</span>`, x.done && md(x.done) + ' 완료'].filter(Boolean).join(' · ') || '담당자와 마감일이 없습니다'}</small></button>
+  ${open ? `<div class="stack wd"><div class="chips" role="group" aria-label="진행 단계">${ST.map(s => `<button data-a="wSt" data-id="${esc(x.id)}" data-k="${s}" aria-pressed="${x.st === s}">${s}</button>`).join('')}</div>${x.memo ? `<p style="white-space:pre-wrap">${esc(x.memo)}</p>` : ''}${x.o ? `<small>지시한 날 ${kd(x.o)}</small>` : ''}
+  ${fold('w-log', '<b>점검 적기</b>', `<div class="stack"><label>점검한 내용<textarea id="wl-${esc(x.id)}" placeholder="예: 장소는 정했고 물품은 아직">${esc(UI.draft['wl-' + x.id] || '')}</textarea></label><label>다음 점검일<input id="wn-${esc(x.id)}" type="date" value="${esc(UI.draft['wn-' + x.id] ?? (x.chk > ymd() ? x.chk : ''))}"></label>${btn('wLog', '점검 기록 남기기', 'btn', `data-id="${esc(x.id)}"`)}</div>`)}
+  ${lg.length ? fold('w-logs', `<b>점검 기록</b> <small>${lg.length}건, 마지막 ${md(lg[0].d)}</small>`, `<div>${lg.map(l => `<div class="item"><p class="grow"><small>${kd(l.d)} · ${esc(l.st || '')}</small><br>${esc(l.text)}</p>${btn('wLogDel', '지우기', 'link danger', `data-id="${esc(l.id)}"`)}</div>`).join('')}</div>`) : ''}<div class="row">${acts('work', x)}</div></div>` : ''}</div>`;
+};
+function orgBox() {
+  const l = items('org'), ed = UI.edit?.k === 'org', open = UI.og || ed;
+  return `<section class="card" id="orgs"><header><h2>조직·종목·회의 이름</h2>${btn('ogOpen', open ? '닫기' : '고치기', 'link')}</header>${open ? form('org') + ORGK.map(k => { const g = orgs(k).filter(x => x.kind === k); return g.length ? `<h3>${k}</h3><div>${g.map(x => `<div class="item"><p class="grow">${esc(x.name)}${x.who || x.memo ? ` <small>${esc([x.who, x.memo].filter(Boolean).join(', '))}</small>` : ''}</p>${acts('org', x)}</div>`).join('')}</div>` : ''; }).join('') : `<p class="dim">${l.length ? esc(ORGK.flatMap(k => orgs(k).filter(x => x.kind === k).map(x => x.name)).join(', ')) : '관리할 조직과 종목, 자주 하는 회의 이름을 적어 두면 업무와 회의록을 나눠 볼 수 있습니다.'}</p>`}</section>`;
+}
+const duty = o => (o.duty || '').split('\n').map(s => s.trim()).filter(Boolean);
+function vWork() {
+  const W = works(), need = wNeed(), ed = UI.edit?.k === 'work', open = UI.addK === 'work', n = f => W.filter(f).length, F = UI.wo, C = [...new Set([...orgs().map(x => x.name), ...W.map(wOf)])];
+  const kd1 = c => orgs().find(x => x.name === c)?.kind, oCard = c => { const l = W.filter(x => wOf(x) === c), o = items('org').find(x => x.name === c), k = l.filter(wOpen).length, a = l.filter(wLate).length, b = l.filter(wChk).length, h = l.filter(x => x.st === '막힘').length; return `<button data-a="wo" data-k="${esc(c)}"><b>${esc(c)}</b><small>${o?.who === EMPTY ? '<i class="tag off">공석</i>' : esc(o?.who || (o ? o.kind : ''))}</small>${o?.memo ? `<small>${esc(o.memo)}</small>` : ''}<span>${k ? `진행 ${k}` : l.length ? '모두 끝냄' : '업무 없음'}</span>${a || b || h ? `<span class="danger">${[a && `지연 ${a}`, b && `점검 ${b}`, h && `막힘 ${h}`].filter(Boolean).join(' · ')}</span>` : ''}</button>`; };
+  const add = open || ed ? `<section class="card"><h2>${ed ? '업무 고치기' : '새 업무'}</h2>${form('work')}${ed ? '' : btn('addK', '닫기')}</section>` : btn('addK', '+ 업무 적기', 'btn', 'data-k="work"');
+  if (F) {
+    const o = items('org').find(x => x.name === F), l = W.filter(x => wOf(x) === F), a = l.filter(wOpen), z = l.filter(x => !wOpen(x));
+    return `<div class="row sp"><h2>${esc(F)} ${o?.who ? `<small>${o.who === EMPTY ? '<i class="tag off">공석</i>' : '담당 ' + esc(o.who)}</small>` : ''}</h2>${btn('wo', '전체 보기', 'pill', 'data-k=""')}</div>${o?.memo ? `<p class="dim">${esc(o.memo)}</p>` : ''}${o?.duty ? `<section class="card">${fold('w-duty', `<b>맡은 업무</b> <small>${duty(o).length}가지</small>`, `<div>${duty(o).map((t, i) => `<div class="item"><p class="grow">${esc(t)}</p>${btn('dutyGo', '업무로 적기', 'link', `data-n="${i}"`)}</div>`).join('')}</div>`, !a.length)}</section>` : ''}${add}<section class="card"><h2>하고 있는 일 <small>${a.length}건</small></h2><div>${a.map(x => wRow(x)).join('') || none('남은 업무가 없습니다.')}</div></section>${z.length ? `<section class="card">${fold('w-done', `<b>끝낸 일</b> <small>${z.length}건</small>`, `<div>${z.sort((x, y) => (y.done || '').localeCompare(x.done || '')).slice(0, 50).map(x => wRow(x)).join('')}</div>`)}</section>` : ''}`;
+  }
+  return `<section class="stats">${[['진행 중', n(wOpen)], ['마감 지남', n(wLate)], ['점검할 일', n(wChk)], ['막힌 일', n(x => x.st === '막힘')]].map(([t, v]) => `<div><span>${t}</span><b>${v}건</b></div>`).join('')}</section>${add}
+  <section class="card"><h2>오늘 챙길 업무 <small>${need.length}건</small></h2><div>${need.slice(0, 5).map(x => wRow(x, 1)).join('')}${need.length > 5 ? fold('w-need', `나머지 ${need.length - 5}건`, need.slice(5).map(x => wRow(x, 1)).join('')) : ''}${need.length ? '' : none(W.length ? '마감이 지났거나 점검할 업무가 없습니다.' : '업무를 적으면 마감과 점검일에 맞춰 여기에 모아 보여 드립니다.')}</div></section>
+  ${[['조직', c => kd1(c) === '조직'], ['종목', c => kd1(c) === '종목'], ['그 밖', c => !kd1(c)]].map(([t, f]) => { const l = C.filter(f), z = W.filter(x => wOpen(x) && l.includes(wOf(x))).length; return l.length ? fold('w-' + t, `<h2>${t} <small>${l.length}곳${z ? `, 진행 ${z}건` : ''}</small></h2>`, `<div class="ogs">${l.map(oCard).join('')}</div>`, true, 'big1') : ''; }).join('')}${orgBox()}`;
+}
+const meets = () => [...Store.ids('mtg-').flatMap(id => items(id).map(x => ({ ...x, k: 'meet' }))), ...Store.ids('jot-').flatMap(id => items(id).map(x => ({ ...x, k: 'jot', kind: '메모' })))].sort((a, b) => !!b.pin - !!a.pin || b.d.localeCompare(a.d) || b.id.localeCompare(a.id));
+const mAttr = x => `data-id="${esc(x.id)}" data-k="${x.k}" data-d="${esc(x.d)}"`;
+function meetList() {
+  const q = (UI.draft.mq || '').trim().toLowerCase(), all = meets(), l = all.filter(x => (!UI.mk || x.kind === UI.mk) && (!q || [x.title, x.text, x.dec, x.task, x.who, x.kind, x.d].join(' ').toLowerCase().includes(q)));
+  const N = UI.mAll ? 500 : 10;
+  return l.slice(0, N).map(x => `<div class="wi"><button class="wh" data-a="mo" data-id="${esc(x.id)}" aria-expanded="${UI.mo === x.id}"><span class="row wrap">${x.pin ? '<i class="tag warm">고정</i>' : ''}<i class="tag">${esc(x.kind)}</i><small>${kd(x.d)}</small></span><b>${esc(x.title)}</b>${UI.mo === x.id ? '' : `<small>${esc((x.dec || x.text || '').slice(0, 70))}</small>`}</button>${UI.mo === x.id ? meetOne(x) : ''}</div>`).join('') + (l.length > N ? btn('mAll', `더 보기 (${l.length - N}건)`) : '') || none(all.length ? '찾는 기록이 없습니다.' : '회의록이나 메모를 적으면 여기에 모입니다.');
+}
+function meetOne(x) {
+  const sec = (h, t) => t ? `<div><h3>${h}</h3><p style="white-space:pre-wrap">${esc(t)}</p></div>` : '';
+  return `<div class="stack wd">${x.who ? `<p><small>참석자</small> ${esc(x.who)}</p>` : ''}${x.k === 'jot' ? `<p style="white-space:pre-wrap">${esc(x.text)}</p>` : sec('내용', x.text) + sec('결정한 것', x.dec) + sec('할 일', x.task)}${UI.ex?.id === x.id ? exView() : btn('exGo', '일정·할일·업무 뽑기', 'btn', mAttr(x))}<div class="row wrapr">${btn('mPin', x.pin ? '고정 풀기' : '맨 위에 고정', 'link', mAttr(x))}${btn('mCopy', '글 복사', 'link', mAttr(x))}${acts(x.k, x)}</div></div>`;
+}
+function vMeet() {
+  const ed = /^(meet|jot)$/.test(UI.edit?.k) ? UI.edit.k : '', k = ed || (/^(meet|jot)$/.test(UI.addK) ? UI.addK : ''), ks = [...new Set(['회의록', ...orgs('회의').map(x => x.name), ...meets().map(x => x.kind), '메모'])];
+  return `${k ? `<section class="card"><h2>${k === 'meet' ? '회의록' : '메모'} ${ed ? '고치기' : '적기'}</h2>${form(k)}${ed ? '' : btn('addK', '닫기') + '<small>닫아도 적던 글은 이 기기에 남아 있습니다.</small>'}</section>` : `<div class="row">${btn('addK', '+ 회의록', 'btn grow', 'data-k="meet"')}${btn('addK', '+ 메모', 'btn grow', 'data-k="jot"')}</div>`}
+  <section class="card"><input id="mq" type="search" placeholder="제목, 내용, 참석자로 찾기" aria-label="회의록과 메모 찾기" value="${esc(UI.draft.mq || '')}"><div class="chips"><button data-a="mk" data-k="" aria-pressed="${!UI.mk}">전체</button>${ks.map(c => `<button data-a="mk" data-k="${esc(c)}" aria-pressed="${UI.mk === c}">${esc(c)}</button>`).join('')}</div><div id="ml">${meetList()}</div></section>${orgBox()}`;
+}
+/* 회의 내용에서 일정, 할일, 업무, 결정을 찾는다. 기기 안에서 규칙으로만 읽고, 확인한 것만 넣는다 */
+const ROLE = '(?:부장|차장|과장|팀장|총무|서기|회계|감독|코치|회장|단장|위원장|위원|간사|대리|선생님?|님)';
+function readMeet(m) {
+  const out = [], names = orgs().map(x => x.name).sort((a, b) => b.length - a.length), done = /(예약|준비|확인|점검|연락|제출|작성|보고|정리|섭외|구매|구입|신청|공지|전달|취합|마련|파악|발송|배포|모집|안내|등록|결제|답사|하기|할\s*것|해야\s*함|해야\s*한다|요망|바람|부탁|해\s*주세요|합시다)[\s.!)]*$/;
+  const HEAD = /^[^가-힣\w]*(?:\d+[.)]\s*)?(할\s*일|해야\s*할\s*일|업무|업무\s*지시|지시\s*사항|지시|조치\s*사항|과제|숙제|결정\s*사항|결정한\s*것|결정|의결\s*사항|일정|다음\s*일정)\s*(?:[:：]\s*(.*))?$/;
+  const clean = s => s.replace(/^[\s\-–—•·●○■□▶*✔✓☑,.]+|^\d{1,2}[.)]\s+/g, '').replace(/[\s,.;]+$/, '').trim();
+  function add1(s, mode) {
+    s = clean(s); if (s.length < 2) return;
+    if (mode === 'dec' || (mode !== 'task' && /(하기로\s*(함|했|하였|결정)|(으로|로)\s*(결정|확정)|의결|가결|통과)/.test(s))) { if (mode !== 'dec') out.push({ k: '결정', title: s }); if (mode !== 'dec' && !readDay(s)) return; }
+    const e = readDay(s), by = /(까지|마감|기한)/.test(s), org = names.find(n => s.includes(n)) || ''; let who = '', t = s, w;
+    if (w = t.match(/\(?\s*담당(?:자)?\s*[:：]?\s*([가-힣]{1,4}(?:\s?[가-힣]{1,4})?)\s*\)?/)) { who = w[1].trim(); t = t.replace(w[0], ' '); }
+    else if (w = t.match(new RegExp('(^|[\\s,(])([가-힣]{1,4}\\s?' + ROLE + ')(이|가|은|는|께서|에게|께|\\s*[:：])\\s*'))) { who = w[2]; t = t.replace(w[0], ' '); }
+    const isTask = mode === 'task' || who || (done.test(s) && !(e && e.s)) || (by && !(e && e.s));
+    if (e && !(isTask && (by || !e.s)) && mode !== 'task') { out.push({ k: '일정', title: e.title, d: e.d, s: e.s, e: e.e, place: e.place, rep: e.rep }); return; }
+    if (!isTask) return;
+    if (e) { const r = readDay(t); if (r) t = r.title; }
+    t = clean(t.replace(/\s*(까지|마감)(?![가-힣])/g, ' ').replace(/\s+/g, ' ')) || s;
+    out.push({ k: who || org ? '업무' : '할일', title: t, d: e ? e.d : '', who, org });
+  }
+  const readDay = s => { try { const l = readEvents(s, m.d, m.d).filter(x => !x.no && x.title !== '제목 없는 일정'); return l[0]; } catch (e) { return null; } };
+  const split = s => { // 쉼표나 마침표로 이어진 말을 나누되, 날짜만 있는 토막은 뒤와 붙인다
+    const p = s.split(/(?<=[^\d]),\s*|;\s*|(?<=[가-힣)]\.)\s+/), r = []; let hold = '';
+    p.forEach((x, i) => { const y = hold + x; const bare = i < p.length - 1 && !readDay(y) && /\d/.test(y) && !/[가-힣]{3,}/.test(y.replace(/오전|오후|저녁|아침|요일/g, '')); hold = bare ? y + ' ' : ''; if (!bare) r.push(y); }); return r;
+  };
+  let mode = '';
+  for (const par of (m.text || '').replace(/\r/g, '').split(/\n\s*\n/)) {
+    mode = ''; const L = par.split('\n').map(s => s.trim()).filter(Boolean);
+    if (L.some(s => /^[^가-힣\w]*(일\s*시|날\s*짜|일\s*자)\s*[:：]/.test(s))) { try { readEvents(par, m.d, m.d).filter(x => !x.no && x.d !== m.d).forEach(x => out.push({ k: '일정', ...x })); } catch (e) {} continue; }
+    for (const s of L) {
+      const h = s.match(HEAD); if (h) { mode = /결정|의결/.test(h[1]) ? 'decs' : /일정/.test(h[1]) ? 'ev' : 'task'; if (!h[2]) continue; }
+      const v = h ? h[2] : s;
+      if (mode === 'decs') out.push({ k: '결정', title: clean(v) }); else (mode === 'task' ? v.split(/;\s*/) : split(v)).forEach(x => add1(x, mode === 'task' ? 'task' : ''));
+      if (h && h[2]) mode = '';
+    }
+  }
+  (m.task || '').split('\n').forEach(s => add1(s, 'task')); (m.dec || '').split('\n').forEach(s => add1(s, 'dec'));
+  const seen = new Set(), has = (doc, x, n) => items(doc).some(y => y.title === x.title && (y[n] || '') === (x.d || ''));
+  return out.filter(x => x.title && !(x.k === '결정' && (m.dec || '').includes(x.title)) && !seen.has(x.k + x.title) && seen.add(x.k + x.title)).slice(0, 80).map(x => { const dup = has('event', x, 'd') || has('todo', x, 'due') || has('work', x, 'due'); return { d: '', s: '', e: '', place: '', rep: '없음', who: '', org: '', ...x, dup, on: !dup }; });
+}
+function exView() {
+  const l = UI.ex.l, n = l.filter(x => x.on).length, I = (i, f, t, v, lab, at = '') => `<label>${lab}<input data-x="${i}" data-f="${f}" type="${t}" value="${esc(v)}" ${at}></label>`;
+  return `<div class="stack exv" id="exv"><h3>찾은 것 ${l.length}건</h3>${l.length ? '<small>맞는 것만 체크하고, 틀린 곳은 고친 다음 넣으세요.</small>' : none('날짜나 "할 일:" 처럼 적힌 것을 찾지 못했습니다. 회의록을 고쳐 "할 일" 칸에 한 줄에 하나씩 적으면 모두 찾습니다.')}${l.map((x, i) => `<div class="exi"><div class="row"><button class="chk" data-a="exOn" data-n="${i}" aria-pressed="${x.on}"><span><i class="tag">${x.k}</i> <b>${esc(x.title)}</b><small>${esc([x.dup && '이미 있습니다', x.d && kd(x.d) + (x.k === '일정' ? '' : '까지'), x.k === '일정' && x.s, x.k === '업무' && x.org, x.k === '업무' && x.who].filter(Boolean).join(' · '))}</small></span></button>${btn('exEd', UI.ex.ed === i ? '접기' : '고치기', 'link', `data-n="${i}"`)}</div>${UI.ex.ed === i ? `<div class="exg"><label>종류<select data-x="${i}" data-f="k">${['일정', '할일', '업무', '결정'].map(k => `<option ${k === x.k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>${x.k === '결정' ? '' : I(i, 'd', 'date', x.d, x.k === '일정' ? '날짜' : '마감')}${x.k === '일정' ? I(i, 's', 'time', x.s, '시작') : ''}${x.k === '업무' ? `<label>조직·종목<select data-x="${i}" data-f="org">${orgOpt(x.org).map(o => `<option value="${esc(o)}" ${o === x.org ? 'selected' : ''}>${esc(o) || ETC}</option>`).join('')}</select></label>` + I(i, 'who', 'text', x.who, '담당자') : ''}<label class="full">제목<input data-x="${i}" data-f="title" value="${esc(x.title)}"></label></div>` : ''}</div>`).join('')}<div class="row">${l.length ? btn('exAdd', `${n}건 넣기`, 'btn grow', n ? '' : 'disabled') : ''}${btn('exEnd', '닫기')}</div></div>`;
+}
+const KEEP = 'myday.draft', keepDraft = () => { try { const o = Object.fromEntries(Object.entries(UI.draft).filter(([k, v]) => v && /-(meet|jot)-/.test(k))); Object.keys(o).length ? localStorage.setItem(KEEP, JSON.stringify(o)) : localStorage.removeItem(KEEP); } catch (e) {} }; // 길게 쓰던 회의록은 앱이 꺼져도 남긴다(이 기기에만)
+const dropDraft = () => { Object.keys(UI.draft).filter(k => UI.edit && k.endsWith('-' + UI.edit.x.id)).forEach(k => delete UI.draft[k]); keepDraft(); };
 
 /* ---------- 틀 ---------- */
 function top() {
@@ -720,7 +834,7 @@ let tm; function toast(s, undo) { const e = $('#toast'); e.innerHTML = `<span>${
 function route(r) { if (location.hash === '#' + r) return apply(); location.hash = r; }
 function apply() {
   const r = location.hash.slice(1) || 'today', [a, b] = r.split('-'), was = UI.tab + UI.topic;
-  UI.tab = VIEW[a] ? a : 'today'; if (a === 'log' && TOPICS[b]) UI.topic = b;
+  UI.tab = VIEW[a] ? a : 'today'; if (a === 'log' && TOPICS[b]) UI.topic = b === 'jot' ? 'meet' : b === 'org' ? 'work' : b;
   if (was !== UI.tab + UI.topic) { UI.edit = null; endCopy(); if (!CALS[a]) UI.addK = null; stopTalk(); render(); scrollTo(0, 0); } else render();
 }
 const saveNote = n => Store.patch('note-' + uid(), { d: ymd(), ts: Date.now(), ...n });
@@ -773,7 +887,7 @@ const A = {
     fresh1(); UI.q.i++; if (UI.q.i >= UI.q.list.length) { UI.q = null; toast('오늘 암송을 마쳤습니다.'); } else if (mem()[cur().join('-')]?.l > 0) UI.stage = 4;
     Store.patch('mem', { v: { [k]: early ? { at: t } : { l, due: add(t, STEP[l]), at: t, ...(o?.on ? {} : { on: t }) } } }); scrollTo(0, 0);
   },
-  edit: d => { endCopy(); UI.edit = { k: d.k, x: find(d.k, d.id, d.d) }; render(); document.querySelector(`[data-form=${d.k}]`)?.scrollIntoView({ block: 'center' }); }, cancelEdit: () => { UI.edit = null; render(); },
+  edit: d => { endCopy(); UI.edit = { k: d.k, x: find(d.k, d.id, d.d) }; render(); document.querySelector(`[data-form=${d.k}]`)?.scrollIntoView({ block: /^(meet|jot|work)$/.test(d.k) ? 'start' : 'center' }); }, cancelEdit: () => { if (/^(meet|jot)$/.test(UI.edit?.k)) dropDraft(); UI.edit = null; render(); },
   del: d => { const x = find(d.k, d.id, d.d); if (!x) return;
     if (d.k === 'fixed') { const m = ymd().slice(0, 7), { id, ...o } = x; if (UI.edit?.x.id === id) UI.edit = null; Store.patch('fixed', { i: { [id]: x.from < m ? { to: prevM(m) } : null } }); return toast(x.from < m ? '이번 달부터 빠집니다. 지난달까지의 기록은 남습니다.' : '지웠습니다.', () => Store.patch('fixed', { i: { [id]: o } })); } const { id, ...o } = x, doc = FORMS[d.k].doc(x); if (UI.edit?.x.id === id) UI.edit = null; Store.patch(doc, { i: { [id]: null } }); toast('지웠습니다.', () => Store.patch(doc, { i: { [id]: o } })); },
   undo: () => { const u = UI.undo; $('#toast').className = ''; if (u) u(); },
@@ -807,6 +921,26 @@ const A = {
     Store.patch('fixed', { i: add1 }); Object.entries(gone).forEach(([k, v]) => Store.patch(k, v));
     toast(`고정지출 ${l.length}건을 옮겼습니다.`, () => { Store.patch('fixed', { i: Object.fromEntries(Object.keys(add1).map(k => [k, null])) }); Object.entries(back).forEach(([k, v]) => Store.patch(k, v)); });
   },
+  wk: d => { UI.wk = UI.wk === d.id ? null : d.id; render(); }, wo: d => { UI.wo = d.k; UI.edit = UI.addK = null; render(); scrollTo(0, 0); }, ogOpen: () => { UI.og = !(UI.og || UI.edit?.k === 'org'); if (UI.edit?.k === 'org') UI.edit = null; render(); },
+  wGo: d => { UI.wo = ''; UI.wk = d.id; route('log-work'); }, mGo: d => { UI.mk = ''; delete UI.draft.mq; UI.mo = d.id; route('log-meet'); },
+  wSt: d => { const x = find('work', d.id), was = { st: x.st, done: x.done || null, o: x.o || '' }; if (x.st === d.k) return; Store.patch('work', { i: { [d.id]: { st: d.k, done: d.k === '완료' ? ymd() : null, ...(d.k === '지시함' && !x.o ? { o: ymd() } : {}) } } }); toast(`"${d.k}"(으)로 바꿨습니다.`, () => Store.patch('work', { i: { [d.id]: was } })); },
+  wLog: d => { const t = $('#wl-' + CSS.escape(d.id)).value.trim(), n = $('#wn-' + CSS.escape(d.id)).value, x = find('work', d.id), again = x.chk && x.chk <= ymd(); if (!t) return toast('점검한 내용을 적어 주세요.'); delete UI.draft['wl-' + d.id]; delete UI.draft['wn-' + d.id];
+    Store.patch('wlog', { i: { [uid()]: { w: d.id, d: ymd(), ts: Date.now(), text: t, st: x.st } } }); Store.patch('work', { i: { [d.id]: { chk: n || (again ? '' : x.chk || ''), ...(x.st === '점검' ? { st: '진행 중' } : {}) } } }); toast(n ? `점검을 남겼습니다. 다음 점검은 ${md(n)}입니다.` : '점검을 남겼습니다.'); },
+  wLogDel: d => { const { id, ...o } = items('wlog').find(x => x.id === d.id); Store.patch('wlog', { i: { [id]: null } }); toast('점검 기록을 지웠습니다.', () => Store.patch('wlog', { i: { [id]: o } })); },
+  dutyGo: d => { const o = items('org').find(x => x.name === UI.wo); UI.edit = null; UI.addK = 'work'; UI.draft['f-work-title'] = duty(o)[d.n]; render(); document.querySelector('[data-form=work]')?.scrollIntoView({ block: 'center' }); },
+  mAll: () => { UI.mAll = true; render(); }, mk: d => { UI.mk = d.k; render(); }, mo: d => { UI.mo = UI.mo === d.id ? null : d.id; UI.ex = null; render(); },
+  mPin: d => { const x = find(d.k, d.id, d.d); Store.patch(FORMS[d.k].doc(x), { i: { [d.id]: { pin: x.pin ? null : 1 } } }); },
+  mCopy: d => { const x = find(d.k, d.id, d.d); copy([`${x.title} (${kd(x.d)})`, x.kind && `회의: ${x.kind}`, x.who && `참석자: ${x.who}`, x.text && (d.k === 'meet' ? '\n내용\n' : '\n') + x.text, x.dec && '\n결정한 것\n' + x.dec, x.task && '\n할 일\n' + x.task].filter(Boolean).join('\n')); },
+  exGo: d => { UI.ex = { id: d.id, k: d.k, d: d.d, l: readMeet(find(d.k, d.id, d.d)) }; render(); $('#exv')?.scrollIntoView({ block: 'start' }); }, exEd: d => { UI.ex.ed = UI.ex.ed === +d.n ? null : +d.n; render(); }, exEnd: () => { UI.ex = null; render(); }, exOn: d => { const x = UI.ex.l[d.n]; x.on = !x.on; render(); },
+  exAdd: () => {
+    const l = UI.ex.l.filter(x => x.on), m = find(UI.ex.k, UI.ex.id, UI.ex.d), doc = FORMS[UI.ex.k].doc(m), P = { event: {}, todo: {}, work: {} }; if (!l.length) return;
+    if (l.some(x => !x.title.trim())) return toast('제목이 빈 것이 있습니다.'); if (l.some(x => x.k === '일정' && !x.d)) return toast('일정에는 날짜가 있어야 합니다.');
+    const dec = l.filter(x => x.k === '결정').map(x => x.title.trim());
+    l.forEach(x => { const title = x.title.trim(), who = x.who.trim(); if (x.k === '일정') P.event[uid()] = { title, d: x.d, s: x.s || '', e: x.e > x.s ? x.e : '', rep: x.rep || '없음', place: x.place || '', sh: '' }; else if (x.k === '할일') P.todo[uid()] = { title, due: x.d, imp: '보통', sh: '' }; else if (x.k === '업무') P.work[uid()] = { title, org: x.org, who, st: who ? '지시함' : ST[0], o: who ? m.d : '', due: x.d, chk: '', memo: '', src: m.id, done: null }; });
+    const put = f => Object.entries(P).forEach(([k, o]) => Object.keys(o).length && Store.patch(k, { i: f(o) })), old = m.dec || ''; UI.ex = null; put(o => o);
+    if (dec.length) Store.patch(doc, { i: { [m.id]: doc[0] === 'm' ? { dec: [old, ...dec].filter(Boolean).join('\n') } : { text: m.text + '\n\n결정한 것\n' + dec.join('\n') } } });
+    toast(`${l.length}건을 넣었습니다.`, () => { put(o => Object.fromEntries(Object.keys(o).map(k => [k, null]))); if (dec.length) Store.patch(doc, { i: { [m.id]: doc[0] === 'm' ? { dec: old } : { text: m.text } } }); });
+  },
   syncNow: () => Sync.now(), syncOut: () => Sync.logout(), syncJoin: () => Sync.join(), syncNew: () => signIn('create'), syncPw: () => signIn('forgot'), syncBak: () => saveFile(Sync.before(), '합치기전'),
   copyAll: () => copy(dump()), copyWeek: () => copy(weekText()), saveFile, paste: () => restore($('#s-paste').value), noTip: () => { UI.noTip = true; render(); }
 };
@@ -839,7 +973,7 @@ document.addEventListener('pointerover', e => { const b = e.pointerType === 'mou
 document.addEventListener('focusin', e => { const b = e.target.closest?.('.bars button'); if (b) showBar(b); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('sync' in f.dataset) signIn('login'); else if ('search' in f.dataset) search($('#q').value); else submit(f); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pq') e.preventDefault(); });
-document.addEventListener('input', e => { const t = e.target; if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (t.id === 'nq' || t.id === 'pq') render(); if (t.id === 'pt') { UI.ptOff = {}; $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); } });
+document.addEventListener('input', e => { const t = e.target; if (t.dataset.x && UI.ex) { UI.ex.l[t.dataset.x][t.dataset.f] = t.value; if (t.dataset.f === 'k') render(); return; } if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (/-(meet|jot)-/.test(t.id)) keepDraft(); if (t.id === 'mq') $('#ml').innerHTML = meetList(); if (t.id === 'nq' || t.id === 'pq') render(); if (t.id === 'pt') { UI.ptOff = {}; $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); } });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'selB') openCh(+t.value, 0); else if (t.id === 'selC') openCh(UI.b, +t.value);
@@ -855,6 +989,7 @@ const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.ta
 function soft() { if (typing()) wait = true; else render(); }
 document.addEventListener('focusout', () => setTimeout(() => { if (wait && !typing()) { wait = false; render(); } }, 250));
 function keep() { window.claude?.hot?.snapshot?.(() => ({ draft: UI.draft, b: UI.b, c: UI.c, sel: UI.sel })); }
+try { if (window.PWA) Object.assign(UI.draft, JSON.parse(localStorage.getItem(KEEP)) || {}); } catch (e) {}
 function boot(s) { if (s?.draft) { UI.draft = s.draft; UI.b = s.b ?? 65; UI.c = s.c ?? 0; UI.sel = s.sel || []; } apply(); keep(); Store.start(w => w === 'sync' ? drawSync() : w === 'status' ? (typing() || top()) : w === 'remote' ? soft() : render()); }
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
 if (window.PWA) Sync.start();
