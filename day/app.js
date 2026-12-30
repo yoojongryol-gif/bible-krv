@@ -579,17 +579,39 @@ const LOG = {
 };
 const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack"><div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', g === 'health' ? '건강으로' : '다이어리로', 'pill', `data-r="${g}"`)}</div>${k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
 const SIZES = [[0.9, '작게'], [1, '보통'], [1.15, '크게'], [1.3, '더 크게'], [1.45, '최대']];
+// 계정 동기화 칸. 비밀번호는 어디에도 저장하지 않는다
+const when = t => { const d = new Date(t); return (ymd(d) === ymd() ? '오늘' : md(ymd(d))) + ' ' + d.toTimeString().slice(0, 5); };
+function syncIn() {
+  const s = Sync.state(), say = `<p id="sy-msg" role="status" class="${s.err ? 'over' : 'dim'}">${esc(s.err || s.msg)}</p>`, old = Sync.before() ? btn('syncBak', '합치기 전 기록 파일로 저장', 'link') : '';
+  if (s.other) return `<p>전에 쓰던 계정과 다른 계정입니다. 이 기기의 기록을 이 계정에도 합칠까요?</p>${btn('syncJoin', '이 계정에 합치기', 'btn')}${btn('syncOut', '로그아웃')}${say}`;
+  if (s.user) return `<p><b>${esc(s.email)}</b></p><p class="dim">${s.off ? '인터넷이 없습니다. 연결되면 자동으로 맞춥니다.' : !s.live ? (s.err ? '잠시 뒤 다시 연결합니다. 기록은 이 기기에 저장되어 있습니다.' : '계정 저장소에 연결하고 있습니다.') : s.wait ? '올리고 있습니다.' : '모두 맞췄습니다.'}${s.at ? ` 마지막 동기화 ${when(s.at)}` : ''}</p>${say}${btn('syncNow', '지금 맞추기', 'btn')}${btn('syncOut', '로그아웃')}${old}`;
+  if (s.on && !s.err) return `<p class="dim">${s.off ? '인터넷이 없습니다. 연결되면 자동으로 맞춥니다.' : '로그인을 확인하고 있습니다.'}</p>`;
+  return `<small>로그인하면 이 기기의 기록이 계정에 저장되고, 다른 기기와 합쳐집니다. <b>마이 플래너</b>에서 쓰던 이메일과 비밀번호를 그대로 쓰면 됩니다. 적어 둔 기록은 지워지지 않습니다.</small>
+  <form data-sync><label>이메일<input id="sy-em" type="email" name="email" autocomplete="username" autocapitalize="none" value="${esc(UI.draft['sy-em'] || '')}"></label><label>비밀번호<input type="password" name="password" autocomplete="current-password"></label>${say}<button class="btn" ${s.busy ? 'disabled' : ''}>로그인</button></form>${btn('syncNew', '처음이면 계정 만들기')}${btn('syncPw', '비밀번호를 잊었을 때', 'link')}${old}`;
+}
+function drawSync() {
+  if (!typing()) top(); const c = $('#sy'); if (!c) return; const s = Sync.state(), f = c.querySelector('form');
+  if (f && !s.user && !s.other && (!s.on || s.err)) { const m = $('#sy-msg'); m.textContent = s.err || s.msg; m.className = s.err ? 'over' : 'dim'; f.querySelector('button').disabled = s.busy; } // 적던 이메일과 비밀번호를 지우지 않는다
+  else c.innerHTML = syncIn();
+}
+function signIn(how) {
+  const f = $('#sy form'), em = f.email.value.trim(), pw = f.password.value, say = t => { const m = $('#sy-msg'); m.textContent = t; m.className = 'over'; };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return say('이메일 주소를 확인해 주세요.');
+  if (how !== 'forgot' && pw.length < 6) return say('비밀번호는 6자 이상입니다.');
+  Sync[how](em, pw).then(ok => { if (ok && how !== 'forgot') delete UI.draft['sy-em']; });
+}
 function vSet() {
   const s = set();
   return `<div class="stack"><div class="row sp"><h1>설정</h1></div>
   ${window.PWA ? `<section class="card"><h2>앱 새로고침 <small>지금 버전 ${window.PWA.v}</small></h2><small>누르면 최신 화면을 받아 옵니다. 적어 둔 기록은 그대로 남습니다.</small>${btn('refresh', '새로고침', 'btn')}</section>` : ''}
+  ${window.PWA ? `<section class="card"><h2>계정 동기화</h2><div id="sy">${syncIn()}</div></section>` : ''}
   <section class="card"><h2>글자 크기</h2><div class="sizes">${SIZES.map(([n, l]) => `<button data-a="fs" data-n="${n}" aria-pressed="${s.fs === n}"><b style="--z:${Math.round(17 * n)}px">가</b><span>${l}</span></button>`).join('')}</div><small>누르면 바로 바뀝니다. 성경 본문은 성경 화면의 가+, 가−로 따로 조절합니다.</small></section>
   <div class="grid">
   <section class="card"><h2>첫 화면에 보일 소주제</h2><small>체크를 풀어도 기록은 지워지지 않습니다.</small>${Object.entries(GROUP).map(([g, ks]) => `<h3>${g}</h3><div>${ks.map(k => chk('topic', HOME[k], on(k), `data-k="${k}"`)).join('')}</div>`).join('')}</section>
   <div class="stack"><section class="card"><h2>성경 1독</h2>${planForm()}${reading().left.length ? '' : btn('round', '다음 1독 시작', 'btn')}</section>
   <section class="card"><h2>암송과 듣기</h2><label>하루 새 구절<select id="s-per" data-set="per">${[1, 2, 3, 4, 5, 7, 10].map(n => `<option value="${n}" ${n === s.per ? 'selected' : ''}>${n}절</option>`).join('')}</select></label><label>읽어 주는 빠르기<select id="s-rate" data-set="rate">${[[0.7, '느리게'], [0.9, '보통'], [1.1, '조금 빠르게'], [1.3, '빠르게']].map(([n, l]) => `<option value="${n}" ${n === s.rate ? 'selected' : ''}>${l}</option>`).join('')}</select></label></section>
   <section class="card"><h2>기록 내보내기</h2><small>모든 기록을 JSON으로 복사합니다. 백업하거나 Muse 같은 AI에 붙여 넣을 수 있습니다. 가계부와 일기도 들어 있으니 붙여 넣을 곳을 확인하세요.</small>${btn('copyAll', '전체 기록 복사', 'btn')}${btn('copyWeek', '최근 7일 요약 복사')}</section>
-  ${UI.imp ? inView() : ''}${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>기록은 이 핸드폰에만 저장됩니다. 앱을 지우면 기록도 지워지니 가끔 백업 파일을 저장해 두세요.</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label></section><section class="card"><h2>복사한 기록 가져오기</h2><small>기록 글을 복사한 뒤 아래 버튼을 누르세요. 아이폰이 물으면 붙여넣기를 누릅니다.</small>${btn('clip', '복사한 기록 가져오기', 'btn')}<label>버튼이 안 되면 여기에 붙여 넣기<textarea id="s-paste" placeholder="복사한 기록"></textarea></label>${btn('paste', '붙여 넣은 기록 읽기')}</section>` : ''}</div></div></div>`;
+  ${UI.imp ? inView() : ''}${window.PWA ? `<section class="card"><h2>백업과 되살리기</h2><small>${Sync.state().user ? '기록은 이 기기와 계정에 저장됩니다. 가끔 백업 파일도 저장해 두면 더 안전합니다.' : '기록은 이 핸드폰에만 저장됩니다. 앱을 지우면 기록도 지워지니 로그인하거나 가끔 백업 파일을 저장해 두세요.'}</small>${btn('saveFile', '백업 파일 저장', 'btn')}<label>백업 파일로 되살리기<input id="s-file" type="file" accept=".json,application/json"></label></section><section class="card"><h2>복사한 기록 가져오기</h2><small>기록 글을 복사한 뒤 아래 버튼을 누르세요. 아이폰이 물으면 붙여넣기를 누릅니다.</small>${btn('clip', '복사한 기록 가져오기', 'btn')}<label>버튼이 안 되면 여기에 붙여 넣기<textarea id="s-paste" placeholder="복사한 기록"></textarea></label>${btn('paste', '붙여 넣은 기록 읽기')}</section>` : ''}</div></div></div>`;
 }
 function weekText() {
   const t = ymd(), R = [add(t, -6), t], rd = Object.values(readMap()).filter(d => d && inR(d, R)).length, mm = memo(), w = wts().filter(x => inR(x.d, R)), l = [...new Set(days(R).map(d => d.slice(0, 7)))].flatMap(led).filter(x => inR(x.d, R)), ex = exAll().filter(x => inR(x.d, R));
@@ -647,12 +669,12 @@ function restore(s) {
   const n = Object.entries(j.data); n.forEach(([id, d]) => Store.patch(id, d));
   delete UI.draft['s-paste']; render(); toast('기록을 되살렸습니다.');
 }
-async function saveFile() {
-  const name = '나의하루-백업-' + ymd() + '.json', f = new File([dump()], name, { type: 'application/json' });
+async function saveFile(old, tag) {
+  old = typeof old === 'string' ? old : ''; const name = `나의하루-${old ? tag : '백업'}-` + ymd() + '.json', f = new File([old || dump()], name, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] });
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-    Store.patch('settings', { backup: ymd() }); toast('백업 파일을 만들었습니다.');
+    if (!old) Store.patch('settings', { backup: ymd() }); toast('백업 파일을 만들었습니다.');
   } catch (e) { if (e.name !== 'AbortError') toast('백업 파일을 만들지 못했습니다.'); }
 }
 const tip = () => window.PWA && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && !UI.noTip ? `<section class="card"><h2>홈 화면에 앱으로 설치하기</h2><p>사파리 아래쪽 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고르세요. 기록은 설치한 앱에서 시작해야 그대로 이어집니다.</p>${btn('noTip', '닫기')}</section>` : '';
@@ -662,7 +684,7 @@ async function copy(s) { try { await navigator.clipboard.writeText(s); toast('�
 function top() {
   const h = new Date().getHours(), t = ymd(), st = Store.status(), hi = h < 5 ? '고요한 새벽이에요.' : h < 12 ? '좋은 아침이에요.' : h < 18 ? '좋은 오후예요.' : '좋은 저녁이에요.';
   const rt = routines(t), left = rt.filter(r => !r.done).length;
-  const sync = st.note || (st.mode === 'loading' ? '저장된 기록을 불러오는 중입니다.' : '');
+  const sync = st.note || (window.PWA && Sync.warn()) || (st.mode === 'loading' ? '저장된 기록을 불러오는 중입니다.' : '');
   $('#top').innerHTML = (sync ? `<p id="sync">${esc(sync)}</p>` : '') + (UI.tab !== 'today' ? '' : `<div><div class="row sp"><div><p class="now">${toD(t).getFullYear()}년 ${kd(t)}</p><h1>${hi}</h1></div>${on('routine') ? `<p class="due">오늘 루틴<b>${left ? left + '개 남음' : '모두 완료'}</b></p>` : ''}</div>
   <div class="row sp wrap" style="margin-top:14px"><div class="seg">${[['day', '금일'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="scope" data-k="${k}" aria-pressed="${UI.scope === k}" style="padding:0 16px">${l}</button>`).join('')}</div><div class="row">${btn('calAdd', '+ 할일', 'btn', 'data-k="todo"')}${btn('go', '설정', 'pill', 'data-r="manage"')}</div></div></div>`);
 }
@@ -785,6 +807,7 @@ const A = {
     Store.patch('fixed', { i: add1 }); Object.entries(gone).forEach(([k, v]) => Store.patch(k, v));
     toast(`고정지출 ${l.length}건을 옮겼습니다.`, () => { Store.patch('fixed', { i: Object.fromEntries(Object.keys(add1).map(k => [k, null])) }); Object.entries(back).forEach(([k, v]) => Store.patch(k, v)); });
   },
+  syncNow: () => Sync.now(), syncOut: () => Sync.logout(), syncJoin: () => Sync.join(), syncNew: () => signIn('create'), syncPw: () => signIn('forgot'), syncBak: () => saveFile(Sync.before(), '합치기전'),
   copyAll: () => copy(dump()), copyWeek: () => copy(weekText()), saveFile, paste: () => restore($('#s-paste').value), noTip: () => { UI.noTip = true; render(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset); if (b?.dataset.a === 'bar') showBar(b); });
@@ -814,7 +837,7 @@ document.addEventListener('click', e => { if (Date.now() - swEnd < 350 && e.targ
 function showBar(b) { const p = b.closest('.plot'); p.querySelector('.cap').textContent = b.dataset.t; p.querySelectorAll('.bars .on').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
 document.addEventListener('pointerover', e => { const b = e.pointerType === 'mouse' && e.target.closest('.bars button'); if (b) showBar(b); });
 document.addEventListener('focusin', e => { const b = e.target.closest?.('.bars button'); if (b) showBar(b); });
-document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('search' in f.dataset) search($('#q').value); else submit(f); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('sync' in f.dataset) signIn('login'); else if ('search' in f.dataset) search($('#q').value); else submit(f); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pq') e.preventDefault(); });
 document.addEventListener('input', e => { const t = e.target; if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (t.id === 'nq' || t.id === 'pq') render(); if (t.id === 'pt') { UI.ptOff = {}; $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); } });
 document.addEventListener('change', e => {
@@ -832,8 +855,9 @@ const typing = () => /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.ta
 function soft() { if (typing()) wait = true; else render(); }
 document.addEventListener('focusout', () => setTimeout(() => { if (wait && !typing()) { wait = false; render(); } }, 250));
 function keep() { window.claude?.hot?.snapshot?.(() => ({ draft: UI.draft, b: UI.b, c: UI.c, sel: UI.sel })); }
-function boot(s) { if (s?.draft) { UI.draft = s.draft; UI.b = s.b ?? 65; UI.c = s.c ?? 0; UI.sel = s.sel || []; } apply(); keep(); Store.start(w => w === 'status' ? (typing() || top()) : w === 'remote' ? soft() : render()); }
+function boot(s) { if (s?.draft) { UI.draft = s.draft; UI.b = s.b ?? 65; UI.c = s.c ?? 0; UI.sel = s.sel || []; } apply(); keep(); Store.start(w => w === 'sync' ? drawSync() : w === 'status' ? (typing() || top()) : w === 'remote' ? soft() : render()); }
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
+if (window.PWA) Sync.start();
 // 설치형 앱: 처음 켠 뒤 성경 66권을 미리 받아 인터넷 없이도 읽게 한다
 async function keepBible() {
   try {
