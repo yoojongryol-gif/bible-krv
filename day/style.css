@@ -52,6 +52,7 @@ label{display:grid;gap:4px;font-size:calc(14px*var(--fs));color:var(--dim)}label
 /* 말씀 */
 .word{font-family:"Gowun Batang",AppleMyungjo,serif;line-height:1.95}
 .v{display:block;width:100%;text-align:start;padding:5px 8px;border-radius:8px;min-height:0;font-family:inherit;line-height:inherit;font-size:inherit}
+.jw{color:light-dark(#b3152b,#ffa3a3)}
 .v sup{color:var(--act);font-size:.68em;margin-right:5px;font-family:"Pretendard Variable",sans-serif}.v.sel{background:light-dark(#fbe3b4,#5a4218)}.v.now{background:light-dark(#d5efec,#1d4643)}.v.note{text-decoration:underline dotted var(--teal);text-underline-offset:6px}
 .sheet{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom,0px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 6px 24px #0003}
 .prac{font-size:calc(22px*var(--fs));min-height:200px;padding:14px 0}.prac button{min-height:0;padding:0 5px;border-radius:5px;font:inherit;line-height:1.5;background:var(--soft);color:transparent;border-bottom:2px solid var(--dim)}
@@ -128,3 +129,4 @@ summary{cursor:pointer;color:var(--dim);font-size:calc(14px*var(--fs));min-heigh
 .wnav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;gap:8px;align-items:center;background:var(--bg);padding:8px 16px;margin:-8px -16px}.wst{display:flex;flex-direction:column}.wst>*{min-width:0}.wnav>button{flex:none}#wtabs{position:relative;display:flex;gap:8px;overflow-x:auto;min-width:0;scrollbar-width:none;overscroll-behavior-x:contain}#wtabs::-webkit-scrollbar{display:none}#wtabs button{flex:none;background:var(--card);border:1px solid var(--line);padding:0 12px}#wtabs [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 .wtt{text-align:center;min-width:0;overflow-wrap:anywhere}button:disabled{opacity:.35;cursor:default}
 .dgs{display:flex}.dgs button{flex:1 1 auto;min-width:0;padding:0 4px;white-space:nowrap;letter-spacing:-.02em;font-size:min(calc(16px*var(--fs)),4.3vw)}.subs{display:flex;gap:4px;margin-top:-8px}.subs button{padding:0 14px;color:var(--dim);border-radius:99px}.subs [aria-pressed=true]{background:var(--mint);color:var(--green);font-weight:700}.dh{min-height:54px}.dh .wtt{text-align:start}#dayhead{scroll-margin-top:12px}
+.sheet button{flex-shrink:0}.sheet .grow{flex:1 0 auto}

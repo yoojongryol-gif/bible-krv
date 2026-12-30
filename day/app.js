@@ -35,6 +35,20 @@ async function book(b) {
   return cache[b];
 }
 const isGap = t => t === '(없음)' || t === '상동' || /^\[?\d+절\]?과 (같음|동일함)\]?$/.test(t);
+// 예수님이 직접 하신 말씀만 빨갛게 (red.js, v 는 1부터)
+function redText(b, c, v, t) {
+  const r = typeof RED === 'undefined' ? 0 : RED[b]?.[c + 1]?.[v]; if (!r || !t) return esc(t);
+  if (r === 1) return `<span class="jw">${esc(t)}</span>`;
+  let s = '', p = 0; for (let i = 0; i < r.length; i += 2) { s += esc(t.slice(p, r[i])) + `<span class="jw">${esc(t.slice(r[i], r[i + 1]))}</span>`; p = r[i + 1]; }
+  return s + esc(t.slice(p));
+}
+// 고른 절을 3-5, 8 처럼 줄여 적고, 보낼 글을 만든다
+const vRange = s => s.reduce((a, v) => { const l = a.at(-1); l && l[1] === v - 1 ? l[1] = v : a.push([v, v]); return a; }, []).map(([x, y]) => x === y ? x : x + '-' + y).join(', ');
+const vAll = () => cache[UI.b][UI.c].map((t, i) => isGap(t) ? 0 : i + 1).filter(Boolean);
+function vShare() {
+  const { b, c } = UI, s = UI.sel.filter(v => vAll().includes(v)), all = s.length > 1 && s.length === vAll().length;
+  return s.map(v => (s.length > 1 ? v + ' ' : '') + cache[b][c][v - 1]).join('\n') + `\n(${all ? refName(b, c) : `${BOOKS[b][0]} ${c + 1}:${vRange(s)}`})`;
+}
 const gapText = t => t === '(없음)' ? '이 절은 본문이 없습니다.' : '앞 절에 함께 실려 있습니다.';
 const refName = (b, c, v) => `${BOOKS[b][0]} ${c + 1}${b === 18 ? '편' : '장'}${v == null ? '' : ' ' + v + '절'}`;
 const CH = BOOKS.flatMap((x, b) => Array.from({ length: x[2] }, (_, c) => [b, c]));
@@ -525,18 +539,19 @@ function vBible() {
   const { b, c } = UI, m = readMap(), txt = cache[b], done = m[b + '-' + c];
   if (!txt) { book(b).then(() => render()).catch(() => { $('#view').innerHTML = `<p class="pad">본문을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p>${btn('retry', '다시 불러오기', 'btn')}`; }); return '<p class="pad">본문을 불러오는 중입니다.</p>'; }
   const noted = new Set(notes().filter(n => n.b === b && n.c === c).flatMap(n => n.vs || []));
-  const s = UI.sel, rd = reading();
+  const s = UI.sel, rd = reading(); if (!s.length) UI.nt = false;
   return `<div class="stack"><div class="row sp wrap"><h1>성경</h1><small>1독 ${rd.done.length} / 1,189장 (${pct(rd.done.length, 1189)}%)</small></div>${sub('bible')}
   <section class="card"><header><h2>오늘 읽을 곳 <small>${rd.today.length} / ${rd.list.length}장</small></h2>${btn('plan', UI.plan ? '접기' : '정하기', 'link')}</header><p>${span1(rd.list) || '모두 읽었습니다.'}</p>${UI.plan ? planForm() : (n => n && !(n[0] === b && n[1] === c) ? btn('openCh', refName(...n) + ' 읽기', 'btn', `data-b="${n[0]}" data-c="${n[1]}"`) : '')(rd.list[rd.today.length])}</section>
   <form class="row" data-search><input id="q" type="search" placeholder="예: 계 3:20 또는 단어" aria-label="성경 찾기" value="${esc(UI.draft.q || '')}"><button class="btn">찾기</button></form>
-  ${UI.found ? `<section class="card"><header><h2>찾은 구절 <small>${UI.found.total}개</small></h2>${btn('closeFound', '닫기', 'link')}</header>${UI.found.list.map(([fb, fc, fv, t]) => `<button class="v word" data-a="openCh" data-b="${fb}" data-c="${fc}"><sup>${BOOKS[fb][1]} ${fc + 1}:${fv}</sup>${esc(t)}</button>`).join('') || none('찾는 말이 없습니다. 띄어쓰기를 바꿔 보세요.')}${UI.found.total > 100 ? '<small>앞에서부터 100개만 보여 드립니다.</small>' : ''}</section>` : ''}
+  ${UI.found ? `<section class="card"><header><h2>찾은 구절 <small>${UI.found.total}개</small></h2>${btn('closeFound', '닫기', 'link')}</header>${UI.found.list.map(([fb, fc, fv, t]) => `<button class="v word" data-a="openCh" data-b="${fb}" data-c="${fc}"><sup>${BOOKS[fb][1]} ${fc + 1}:${fv}</sup>${redText(fb, fc, fv, t)}</button>`).join('') || none('찾는 말이 없습니다. 띄어쓰기를 바꿔 보세요.')}${UI.found.total > 100 ? '<small>앞에서부터 100개만 보여 드립니다.</small>' : ''}</section>` : ''}
   <div class="row"><select id="selB" aria-label="책">${BOOKS.map((x, i) => `<option value="${i}" ${i === b ? 'selected' : ''}>${x[0]}</option>`).join('')}</select><select id="selC" aria-label="장">${Array.from({ length: BOOKS[b][2] }, (_, i) => `<option value="${i}" ${i === c ? 'selected' : ''}>${i + 1}${b === 18 ? '편' : '장'}${m[b + '-' + i] ? ' ✓' : ''}</option>`).join('')}</select></div>
   <section class="card"><header><h2>${refName(b, c)}</h2><span class="row" style="gap:0">${btn('font', '가−', 'link', 'data-n="-1" aria-label="글자 작게"')}${btn('font', '가+', 'link', 'data-n="1" aria-label="글자 크게"')}${playing ? btn('stop', '멈춤', 'link') : btn('hear', '듣기', 'link')}</span></header>
-  <small>구절을 누르면 묵상을 적을 수 있습니다.</small>
-  <div class="word" style="font-size:${set().font}px">${txt[c].map((t, i) => isGap(t) ? `<p class="v dim"><sup>${i + 1}</sup><small>${gapText(t)}</small></p>` : `<button class="v ${s.includes(i + 1) ? 'sel' : ''} ${noted.has(i + 1) ? 'note' : ''}" data-a="pick" data-v="${i + 1}"><sup>${i + 1}</sup>${esc(t)}</button>`).join('')}</div>
+  <small>구절을 누르면 복사, 보내기, 묵상 적기가 나옵니다.</small>
+  <div class="word" style="font-size:${set().font}px">${txt[c].map((t, i) => isGap(t) ? `<p class="v dim"><sup>${i + 1}</sup><small>${gapText(t)}</small></p>` : `<button class="v ${s.includes(i + 1) ? 'sel' : ''} ${noted.has(i + 1) ? 'note' : ''}" data-a="pick" data-v="${i + 1}"><sup>${i + 1}</sup>${redText(b, c, i + 1, t)}</button>`).join('')}</div>
   ${btn('readChk', done ? `${kd(done)}에 읽음 (누르면 취소)` : '이 장 다 읽었어요', done ? 'btn2' : 'btn', `data-b="${b}" data-c="${c}"`)}${startAt().join() === b + ',' + c ? '' : btn('from', '이 장부터 읽기로 정하기')}
   <div class="row sp">${btn('step', '이전 장', 'btn2', 'data-n="-1"')}${btn('step', '다음 장', 'btn2', 'data-n="1"')}</div></section>
-  ${s.length ? `<div class="sheet stack" style="gap:8px"><b>${refName(b, c, s.length > 1 ? s[0] + '~' + s.at(-1) : s[0])}</b><textarea id="nt" placeholder="느낀 점을 적어 주세요." aria-label="묵상">${esc(UI.draft.nt || '')}</textarea><div class="row">${btn('saveNote', '묵상 저장', 'btn grow')}${btn('unpick', '닫기')}</div></div>` : ''}</div>`;
+  ${s.length ? `<div class="sheet stack" style="gap:8px"><div class="row sp wrap"><b>${s.length > 1 && s.length === vAll().length ? refName(b, c) + ' 전체' : refName(b, c, vRange(s))}</b><span class="row" style="gap:0">${s.length === vAll().length ? '' : btn('pickAll', '장 전체', 'link')}${btn('unpick', '닫기', 'link')}</span></div>
+  <div class="row wrap">${btn('vCopy', '복사', 'btn2 grow')}${btn('vSend', '보내기', 'btn2 grow')}${UI.nt || UI.draft.nt ? '' : btn('ntOpen', '묵상 적기', 'btn2 grow')}</div>${UI.nt || UI.draft.nt ? `<textarea id="nt" placeholder="느낀 점을 적어 주세요." aria-label="묵상">${esc(UI.draft.nt || '')}</textarea>${btn('saveNote', '묵상 저장', 'btn')}` : ''}</div>` : ''}</div>`;
 }
 async function search(q) {
   q = q.trim(); if (!q) return;
@@ -565,11 +580,11 @@ function vMem() {
     const [c, v] = x, key = c + '-' + v, t = rvText(c, v), ws = t.split(/\s+/), old = m[key]?.l > 0, i = RV.findIndex(y => y[0] === c && y[1] === v), pv = i > 0 ? RV[i - 1] : null;
     const st = ['듣기', '가리기', '첫 글자', '외우기'];
     let body = '';
-    if (UI.stage === 1) body = `<p class="prac word">${esc(t)}</p><div class="row">${playing ? btn('stop', '멈춤', 'btn2 grow') : btn('hearV', '듣기', 'btn2 grow', 'data-n="1"') + btn('hearV', '5번 반복', 'btn2 grow', 'data-n="5"')}</div>`;
+    if (UI.stage === 1) body = `<p class="prac word">${redText(65, c - 1, v, t)}</p><div class="row">${playing ? btn('stop', '멈춤', 'btn2 grow') : btn('hearV', '듣기', 'btn2 grow', 'data-n="1"') + btn('hearV', '5번 반복', 'btn2 grow', 'data-n="5"')}</div>`;
     if (UI.stage === 2) body = `<div class="seg">${['조금', '많이', '전부'].map((l, n) => `<button data-a="hide" data-n="${n + 1}" aria-pressed="${UI.hide === n + 1}">${l}</button>`).join('')}</div><p class="prac word">${ws.map((w, n) => hidden(n, key) && !UI.open.has(n) ? `<button data-a="peek" data-n="${n}" aria-label="가린 단어 보기">${esc(w)}</button>` : esc(w)).join(' ')}</p><small>가린 단어를 누르면 보입니다.</small>`;
     if (UI.stage === 3) body = `<p class="prac word">${ws.map((w, n) => UI.open.has(n) ? esc(w) : `<button data-a="peek" data-n="${n}" style="color:inherit">${esc(chosung(w))}</button>`).join(' ')}</p><small>첫 글자만 보고 소리 내어 외워 보세요. 막히면 단어를 누르세요.</small>`;
-    if (UI.stage === 4) body = UI.shown ? `<p class="prac word">${UI.shown === true ? esc(t) : UI.shown}</p>${UI.score != null ? `<p>본문과 <b>${UI.score}%</b> 같습니다.${UI.score < 100 ? ' 색칠한 글자가 빠졌거나 다릅니다.' : ''}</p>` : ''}<div class="row">${btn('grade', '더 연습할래요', 'btn2 grow', 'data-n="0"')}${btn('grade', '외웠어요', 'btn grow', 'data-n="1"')}</div>`
-      : `${pv ? `<div class="quote"><small>바로 앞 절</small><p class="word">${esc(rvText(...pv))}</p></div>` : ''}<textarea id="mt" placeholder="외운 대로 적거나, 소리 내어 외운 뒤 본문을 확인하세요." aria-label="외운 내용">${esc(UI.draft.mt || '')}</textarea>${btn('check', '본문 확인', 'btn')}`;
+    if (UI.stage === 4) body = UI.shown ? `<p class="prac word">${UI.shown === true ? redText(65, c - 1, v, t) : UI.shown}</p>${UI.score != null ? `<p>본문과 <b>${UI.score}%</b> 같습니다.${UI.score < 100 ? ' 색칠한 글자가 빠졌거나 다릅니다.' : ''}</p>` : ''}<div class="row">${btn('grade', '더 연습할래요', 'btn2 grow', 'data-n="0"')}${btn('grade', '외웠어요', 'btn grow', 'data-n="1"')}</div>`
+      : `${pv ? `<div class="quote"><small>바로 앞 절</small><p class="word">${redText(65, pv[0] - 1, pv[1], rvText(...pv))}</p></div>` : ''}<textarea id="mt" placeholder="외운 대로 적거나, 소리 내어 외운 뒤 본문을 확인하세요." aria-label="외운 내용">${esc(UI.draft.mt || '')}</textarea>${btn('check', '본문 확인', 'btn')}`;
     return `<div class="stack"><div class="row sp"><h1>${c}장 ${v}절</h1>${btn('quit', '그만하기')}</div><div class="row sp"><i class="tag ${old ? 'warm' : ''}">${old ? '복습' : '새 구절'}</i><small>${UI.q.i + 1} / ${UI.q.list.length}</small></div>${barP(UI.q.i / UI.q.list.length * 100)}
     <div class="seg">${st.map((l, n) => `<button data-a="stage" data-n="${n + 1}" aria-pressed="${UI.stage === n + 1}">${l}</button>`).join('')}</div>
     <section class="card">${body}${UI.stage < 4 ? btn('stage', '다음 단계', 'btn', `data-n="${UI.stage + 1}"`) : ''}</section></div>`;
@@ -579,7 +594,7 @@ function vMem() {
   <p>오늘 복습 <b>${mm.due.length}절</b>, 새 구절 <b>${mm.next.length}절</b></p>${mm.due.length + mm.next.length ? btn('goMem', '암송 시작', 'btn') : `<p class="dim">오늘 분량을 마쳤습니다.</p>${mm.fresh.length ? btn('extra', '새 구절 더 외우기', 'btn2') : ''}`}
   ${mm.fresh.length ? `<small>하루 ${set().per}절이면 ${kd(add(ymd(), daysLeft))} 무렵 새 구절을 모두 익힙니다. 분량은 설정에서 바꿉니다.</small>` : ''}</section>
   <section class="card"><h2>장별 진도</h2><div class="cells">${REV.map((n, i) => { const k = Array.from({ length: n }, (_, v) => m[(i + 1) + '-' + (v + 1)]?.l > 0).filter(Boolean).length; return `<button data-a="mc" data-n="${i + 1}" aria-pressed="${cc === i + 1}" class="${k === n ? 'done' : k ? 'part' : ''}" aria-label="${i + 1}장 ${n}절 중 ${k}절">${i + 1}장</button>`; }).join('')}</div>
-  ${cc ? `<div class="row sp"><h3>${cc}장</h3>${playing ? btn('stop', '멈춤') : btn('hearC', '이 장 듣기')}</div><small>구절을 누르면 바로 연습합니다.</small><div class="word">${cache[65][cc - 1].map((t, i) => `<button class="v" data-a="prac" data-v="${i + 1}"><sup>${i + 1}${m[cc + '-' + (i + 1)]?.l > 0 ? ' 외움' : ''}</sup>${esc(t)}</button>`).join('')}</div>` : ''}</section></div>`;
+  ${cc ? `<div class="row sp"><h3>${cc}장</h3>${playing ? btn('stop', '멈춤') : btn('hearC', '이 장 듣기')}</div><small>구절을 누르면 바로 연습합니다.</small><div class="word">${cache[65][cc - 1].map((t, i) => `<button class="v" data-a="prac" data-v="${i + 1}"><sup>${i + 1}${m[cc + '-' + (i + 1)]?.l > 0 ? ' 외움' : ''}</sup>${redText(65, cc - 1, i + 1, t)}</button>`).join('')}</div>` : ''}</section></div>`;
 }
 const fresh1 = () => { UI.stage = 1; UI.hide = 1; UI.shown = null; UI.score = null; UI.open = new Set(); delete UI.draft.mt; };
 function startMem(list) { stopTalk(); UI.q = { list, i: 0 }; fresh1(); if (mem()[list[0].join('-')]?.l > 0) UI.stage = 4; route('memorize'); scrollTo(0, 0); }
@@ -938,12 +953,14 @@ const A = {
   openCh: d => { UI.found = null; openCh(+d.b, +d.c); },
   readChk: d => { const k = d.b + '-' + d.c, was = readMap()[k]; Store.patch(readDoc(), { c: { [k]: was ? null : ymd() } }); toast(was ? '읽음 표시를 지웠습니다.' : refName(+d.b, +d.c) + ' 읽음'); },
   step: d => { const i = CH.findIndex(x => x[0] === UI.b && x[1] === UI.c) + +d.n; CH[i] ? openCh(...CH[i]) : toast('마지막입니다.'); },
-  pick: d => { const v = +d.v, s = UI.sel; UI.sel = s.includes(v) ? s.filter(x => x !== v) : [...s, v].sort((a, b) => a - b); render(); }, unpick: () => { UI.sel = []; render(); },
+  pick: d => { const v = +d.v, s = UI.sel; UI.sel = s.includes(v) ? s.filter(x => x !== v) : [...s, v].sort((a, b) => a - b); render(); }, unpick: () => { UI.sel = []; UI.nt = false; render(); },
+  pickAll: () => { UI.sel = vAll(); render(); }, ntOpen: () => { UI.nt = true; render(); $('#nt')?.focus(); }, vCopy: () => copy(vShare()),
+  vSend: async () => { const text = vShare(); if (!navigator.share) return copy(text); try { await navigator.share({ text }); } catch (e) { if (e.name !== 'AbortError') copy(text); } },
   fs: d => { Store.patch('settings', { fs: +d.n }); render(); },
   font: d => Store.patch('settings', { font: Math.max(15, Math.min(30, set().font + d.n * 2)) }),
   hear: () => talk(cache[UI.b][UI.c].map((text, i) => ({ text, key: i + 1 })).filter(x => !isGap(x.text))), stop: () => { stopTalk(); render(); },
   closeFound: () => { UI.found = null; render(); },
-  saveNote: () => { const t = $('#nt').value.trim(); if (!t) return toast('느낀 점을 적어 주세요.'); const s = UI.sel, n = { b: UI.b, c: UI.c, vs: s, ref: refName(UI.b, UI.c, s.length > 1 ? s.join(', ') : s[0]), text: t }; delete UI.draft.nt; UI.sel = []; saveNote(n); toast('묵상을 저장했습니다.'); },
+  saveNote: () => { const t = $('#nt').value.trim(); if (!t) return toast('느낀 점을 적어 주세요.'); const s = UI.sel, n = { b: UI.b, c: UI.c, vs: s, ref: refName(UI.b, UI.c, s.length > 1 ? s.join(', ') : s[0]), text: t }; delete UI.draft.nt; UI.nt = false; UI.sel = []; saveNote(n); toast('묵상을 저장했습니다.'); },
   saveFree: () => { const t = $('#nn').value.trim(), r = $('#nr').value.trim(); if (!t) return toast('느낀 점을 적어 주세요.'); delete UI.draft.nn; delete UI.draft.nr; saveNote({ ref: r, text: t }); toast('묵상을 저장했습니다.'); },
   editNote: d => { UI.editNote = d.id; delete UI.draft.ne; render(); scrollTo(0, 0); }, cancelNote: () => { UI.editNote = null; render(); },
   saveEditNote: () => { const t = $('#ne').value.trim(), id = UI.editNote; if (!t) return toast('느낀 점을 적어 주세요.'); UI.editNote = null; delete UI.draft.ne; Store.patch(id, { text: t }); toast('고쳤습니다.'); },
