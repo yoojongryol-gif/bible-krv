@@ -430,7 +430,7 @@ const span7 = a => { const b = add(a, 6); return `${md(a)} ~ ${a.slice(0, 7) ===
 const calSeg = v => `<div class="seg">${[['day', '일간'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button data-a="cv" data-k="${k}" aria-pressed="${v === k}" style="padding:0 14px">${l}</button>`).join('')}</div>`;
 const calHead = (t, v) => `<div class="row sp"><h1>${t}</h1>${calSeg(v)}</div>`;
 // 다이어리는 큰 묶음 다섯. 어느 칸에서나 늘 보이고, 고른 묶음 안의 칸만 그 아래에 작게 나온다
-const DG = [['', '전체', []], ['plan', '일정', ['event', 'todo', 'dday']], ['work', '업무', ['work', 'meet']], ['rec', '기록', ['diary', 'ledger']], ['habit', '습관', ['routine', 'study']]];
+const DG = [['', '전체', []], ['plan', '일정', ['event', 'todo', 'dday']], ['work', '업무', ['work', 'meet']], ['rec', '일기·가계부', ['diary', 'ledger']], ['habit', '습관', ['routine', 'study']]];
 const dgOf = k => k ? DG.find(g => g[2].includes(k)) || DG[0] : DG[0];
 const DL = (() => { try { return JSON.parse(localStorage.getItem('myday.dg')) || {}; } catch (e) { return {}; } })(); // 묶음마다 마지막에 보던 칸(이 기기에만)
 const diaR = k => !k ? 'cal' : k !== 'dday' && CALS.cal.includes(k) ? 'cal/' + k : 'log-' + k; // 칸의 주소
