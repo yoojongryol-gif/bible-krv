@@ -789,6 +789,19 @@ const wCats = () => { const K = new Map(orgs().map(x => [x.name, x.kind])), C = 
 const wAll = () => wCats().flatMap(x => x[1]);
 const wNext = n => { const L = wAll(), i = L.indexOf(UI.wo); return i < 0 ? '' : L[i + n] || ''; };
 const wHash = c => 'log-work' + (c ? '/' + encodeURIComponent(c) : '');
+// 업무판의 글자를 한꺼번에 바꾸기: 이름은 다른 기록과 이어져 있어 건드리지 않고 내용만 바꾼다. 띄어쓰기가 달라도 찾는다
+const SWF = { org: ['duty', 'ref', 'memo'], work: ['title', 'memo'], reg: ['title', 'memo'] };
+const swRe = () => { const a = (UI.draft.sw1 || '').replace(/\s+/g, ''); return a ? new RegExp([...a].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ \\t]*'), 'g') : null; };
+function swHits() {
+  const re = swRe(), out = []; if (!re) return out;
+  for (const k in SWF) for (const x of items(k)) for (const n of SWF[k]) for (const m of String(x[n] || '').matchAll(re)) out.push({ k, id: x.id, n, at: k === 'org' ? x.name : wOf(x), t: x[n].slice(0, m.index).split('\n').at(-1).slice(-12) + '\u0001' + m[0] + '\u0002' + x[n].slice(m.index + m[0].length).split('\n')[0].slice(0, 16) });
+  return out;
+}
+function swList() {
+  const h = swHits(), b = (UI.draft.sw2 || '').trim(); if (!swRe()) return '';
+  return h.length ? `${h.slice(0, 8).map(x => `<p><small>${esc(x.at)}</small><br>${esc(x.t).replace('\u0001', '<mark>').replace('\u0002', '</mark>')}</p>`).join('')}${h.length > 8 ? `<small>그 밖에 ${h.length - 8}곳</small>` : ''}${b ? btn('swGo', `${h.length}곳 바꾸기`, 'btn') : '<small>바꿀 말을 적으면 바꾸기 버튼이 나옵니다.</small>'}` : '<small>업무판에 그 글자가 없습니다.</small>';
+}
+const swBox = () => `<section class="card">${fold('w-swap', '<b>글자 한꺼번에 바꾸기</b>', `<div class="stack" style="gap:10px"><input id="sw1" aria-label="지금 글자" placeholder="지금 글자" value="${esc(UI.draft.sw1 || '')}"><input id="sw2" aria-label="바꿀 글자" placeholder="바꿀 글자" value="${esc(UI.draft.sw2 || '')}"><div id="swl" class="stack" style="gap:8px">${swList()}</div></div>`)}</section>`;
 function vWork() {
   const W = works(), need = wNeed(), rn = regNeed(), rAll = regs(), re = UI.edit?.k === 'reg', ra = UI.addK === 'reg', ed = UI.edit?.k === 'work', open = UI.addK === 'work', n = f => W.filter(f).length, F = UI.wo;
   const oCard = c => { const l = W.filter(x => wOf(x) === c), o = items('org').find(x => x.name === c), g = rAll.filter(x => wOf(x) === c), k = l.filter(wOpen).length, a = l.filter(wLate).length + g.filter(x => x.late).length, b = l.filter(wChk).length, h = l.filter(x => x.st === '막힘').length; return `<button data-a="wo" data-k="${esc(c)}"><b>${esc(c)}</b><small>${o?.who === EMPTY ? '<i class="tag off">공석</i>' : esc(o?.who || (o ? o.kind : ''))}</small>${o?.memo ? `<small>${esc(o.memo)}</small>` : ''}<span>${k ? `진행 ${k}` : g.length ? '' : l.length ? '모두 끝냄' : '업무 없음'}${g.length ? `${k ? ' · ' : ''}정기 ${g.length}` : ''}</span>${a || b || h ? `<span class="danger">${[a && `지연 ${a}`, b && `점검 ${b}`, h && `막힘 ${h}`].filter(Boolean).join(' · ')}</span>` : ''}</button>`; };
@@ -801,7 +814,7 @@ function vWork() {
   }
   return `<section class="stats">${[['진행 중', n(wOpen)], ['마감 지남', n(wLate) + rn.filter(x => x.late).length], ['점검할 일', n(wChk)], ['막힌 일', n(x => x.st === '막힘')]].map(([t, v]) => `<div><span>${t}</span><b>${v}건</b></div>`).join('')}</section>${add}
   <section class="card"><h2>오늘 챙길 업무 <small>${need.length + rn.length}건</small></h2><div>${rn.slice(0, 5).map(x => regRow(x)).join('')}${rn.length > 5 ? fold('r-need', `나머지 정기 업무 ${rn.length - 5}건`, rn.slice(5).map(x => regRow(x)).join('')) : ''}${need.slice(0, 5).map(x => wRow(x, 1)).join('')}${need.length > 5 ? fold('w-need', `나머지 ${need.length - 5}건`, need.slice(5).map(x => wRow(x, 1)).join('')) : ''}${need.length + rn.length ? '' : none(W.length ? '마감이 지났거나 점검할 업무가 없습니다.' : '업무를 적으면 마감과 점검일에 맞춰 여기에 모아 보여 드립니다.')}</div></section>
-  ${wCats().map(([t, l]) => { const z = W.filter(x => wOpen(x) && l.includes(wOf(x))).length; return l.length ? fold('w-' + t, `<h2>${t} <small>${l.length}곳${z ? `, 진행 ${z}건` : ''}</small></h2>`, `<div class="ogs">${l.map(oCard).join('')}</div>`, true, 'big1') : ''; }).join('')}${orgBox()}`;
+  ${wCats().map(([t, l]) => { const z = W.filter(x => wOpen(x) && l.includes(wOf(x))).length; return l.length ? fold('w-' + t, `<h2>${t} <small>${l.length}곳${z ? `, 진행 ${z}건` : ''}</small></h2>`, `<div class="ogs">${l.map(oCard).join('')}</div>`, true, 'big1') : ''; }).join('')}${orgBox()}${W.length || orgs().length || rAll.length ? swBox() : ''}`;
 }
 const meets = () => [...Store.ids('mtg-').flatMap(id => items(id).map(x => ({ ...x, k: 'meet' }))), ...Store.ids('jot-').flatMap(id => items(id).map(x => ({ ...x, k: 'jot', kind: '메모' })))].sort((a, b) => !!b.pin - !!a.pin || b.d.localeCompare(a.d) || b.id.localeCompare(a.id));
 const mAttr = x => `data-id="${esc(x.id)}" data-k="${x.k}" data-d="${esc(x.d)}"`;
@@ -1032,6 +1045,12 @@ const A = {
   dutyGo: d => { const o = items('org').find(x => x.name === UI.wo); UI.edit = null; UI.addK = 'work'; const m = duty(o)[d.n].match(/^(.{1,30}?)\s*[:：]\s+(.+)$/); UI.draft['f-work-title'] = m ? m[1] : duty(o)[d.n]; if (m) UI.draft['f-work-memo'] = m[2]; else delete UI.draft['f-work-memo']; render(); document.querySelector('[data-form=work]')?.scrollIntoView({ block: 'center' }); },
   mAll: () => { UI.mAll = true; render(); }, mk: d => { UI.mk = d.k; render(); }, mo: d => { UI.mo = UI.mo === d.id ? null : d.id; UI.ex = null; render(); },
   mPin: d => { const x = find(d.k, d.id, d.d); Store.patch(FORMS[d.k].doc(x), { i: { [d.id]: { pin: x.pin ? null : 1 } } }); },
+  swGo: () => {
+    const re = swRe(), b = (UI.draft.sw2 || '').trim(), h = swHits(), was = {}, now = {}; if (!b || !h.length) return;
+    for (const { k, id, n } of h) { const v = String(find(k, id)[n]); ((was[k] ??= {})[id] ??= {})[n] = v; ((now[k] ??= {})[id] ??= {})[n] = v.replace(re, () => b); }
+    const put = P => { for (const k in P) Store.patch(k, { i: P[k] }); render(); };
+    delete UI.draft.sw1; delete UI.draft.sw2; put(now); toast(`${h.length}곳을 바꿨습니다.`, () => put(was));
+  },
   mCopy: d => { const x = find(d.k, d.id, d.d); copy([`${x.title} (${kd(x.d)})`, x.kind && `회의: ${x.kind}`, x.who && `참석자: ${x.who}`, x.text && (d.k === 'meet' ? '\n내용\n' : '\n') + x.text, x.dec && '\n결정한 것\n' + x.dec, x.task && '\n할 일\n' + x.task].filter(Boolean).join('\n')); },
   exGo: d => { UI.ex = { id: d.id, k: d.k, d: d.d, l: readMeet(find(d.k, d.id, d.d)) }; render(); $('#exv')?.scrollIntoView({ block: 'start' }); }, exEd: d => { UI.ex.ed = UI.ex.ed === +d.n ? null : +d.n; render(); }, exEnd: () => { UI.ex = null; render(); }, exOn: d => { const x = UI.ex.l[d.n]; x.on = !x.on; render(); },
   exAdd: () => {
@@ -1077,7 +1096,7 @@ document.addEventListener('pointerover', e => { const b = e.pointerType === 'mou
 document.addEventListener('focusin', e => { const b = e.target.closest?.('.bars button'); if (b) showBar(b); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if ('sync' in f.dataset) signIn('login'); else if ('search' in f.dataset) search($('#q').value); else submit(f); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'pq') e.preventDefault(); });
-document.addEventListener('input', e => { const t = e.target; if (t.dataset.x && UI.ex) { UI.ex.l[t.dataset.x][t.dataset.f] = t.value; if (t.dataset.f === 'k') render(); return; } if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (/-(meet|jot)-/.test(t.id)) keepDraft(); if (t.dataset.n === 'rep' && t.closest('[data-form=reg]')) render(); if (t.id === 'mq') $('#ml').innerHTML = meetList(); if (t.id === 'nq' || t.id === 'pq') render(); if (t.id === 'pt') { UI.ptOff = {}; $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); } });
+document.addEventListener('input', e => { const t = e.target; if (t.dataset.x && UI.ex) { UI.ex.l[t.dataset.x][t.dataset.f] = t.value; if (t.dataset.f === 'k') render(); return; } if (!t.id || t.type === 'file' || t.dataset.set || /^sel/.test(t.id)) return; UI.draft[t.id] = t.value; keep(); if (/-(meet|jot)-/.test(t.id)) keepDraft(); if (t.dataset.n === 'rep' && t.closest('[data-form=reg]')) render(); if (t.id === 'mq') $('#ml').innerHTML = meetList(); if (t.id === 'sw1' || t.id === 'sw2') $('#swl').innerHTML = swList(); if (t.id === 'nq' || t.id === 'pq') render(); if (t.id === 'pt') { UI.ptOff = {}; $('#ptv').innerHTML = pasteView($('.paste').dataset.pd); } });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'selB') openCh(+t.value, 0); else if (t.id === 'selC') openCh(UI.b, +t.value);
