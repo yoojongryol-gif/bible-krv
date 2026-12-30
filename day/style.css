@@ -135,3 +135,5 @@ summary{cursor:pointer;color:var(--dim);font-size:calc(14px*var(--fs));min-heigh
 .pdl .du{display:none}
 .ptk{width:auto;flex:none;min-width:84px}.evm summary{color:var(--act);font-size:calc(14px*var(--fs));min-height:32px;cursor:pointer}.evm span{white-space:pre-wrap}
 .chk[data-a=mnTog] span{color:var(--ink)!important;text-decoration:none!important}
+.ogs .nx{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+@media(min-width:760px){.tt:not(.ck){display:block;white-space:nowrap;text-overflow:ellipsis}}
