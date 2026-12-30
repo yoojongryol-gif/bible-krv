@@ -330,7 +330,7 @@ document.addEventListener('toggle', e => { const k = e.target.dataset?.fold; if 
 const none = t => `<p class="dim">${t}</p>`;
 const chk = (a, label, d, data) => `<button class="chk" aria-pressed="${!!d}" data-a="${a}" ${data}><span>${label}</span></button>`;
 const chapRow = ([b, c]) => `<div class="item">${chk('readChk', refName(b, c), readMap()[b + '-' + c], `data-b="${b}" data-c="${c}"`)}${btn('openCh', '읽기', 'link', `data-b="${b}" data-c="${c}"`)}</div>`;
-const todoRow = (x, ed) => `<div class="item">${chk('todoChk', `${esc(x.title)} ${x.imp === '높음' ? '<i class="tag warm">중요</i>' : ''} ${x.due ? `<small class="${late(x) ? 'danger' : ''}">${late(x) ? gap(x.due, ymd()) + '일 지남' : kd(x.due)}</small>` : ''}`, x.done, `data-id="${x.id}"`)}${ed ? acts('todo', x) : ''}</div>`;
+const todoRow = (x, ed) => `<div class="item">${chk('todoChk', `${esc(x.title)} ${x.imp === '높음' ? '<i class="tag warm">중요</i>' : ''} ${x.due ? `<small class="${late(x) ? 'danger' : 'du'}">${late(x) ? gap(x.due, ymd()) + '일 지남' : kd(x.due)}</small>` : ''}`, x.done, `data-id="${x.id}"`)}${ed ? acts('todo', x) : ''}</div>`;
 const evRow = (e, d, ed) => `<div class="item ${ed ? 'ev' : ''}"><p class="grow"><b>${e.s ? esc(e.s) + (e.e ? '~' + esc(e.e) : '') : '하루 종일'}</b> ${esc(e.title)}${e.place ? ` <small>${esc(e.place)}</small>` : ''}${d ? `<br><small>${kd(d)}${e.rep !== '없음' ? ', ' + e.rep : ''}</small>` : ed && e.rep !== '없음' ? `<br><small>${e.rep} 반복</small>` : ''}</p>${ed ? acts('event', e) : ''}</div>`;
 const rtRow = (r, d) => chk('rtChk', `${esc(r.name)}${r.auto ? ' <small>기록하면 자동 체크</small>' : ''}`, r.done, `data-id="${r.id}" data-d="${d}"`);
 const barP = p => `<div class="bar"><i style="width:${Math.min(100, p)}%"></i></div>`;
@@ -355,7 +355,12 @@ function vToday() {
     note: () => { const n = notes().filter(n => inR(n.d, R)); return card('묵상 기록', `${n.length}건`, n.slice(0, 2).map(x => `<div class="quote"><small>${esc(x.ref || kd(x.d))}</small><p>${esc(x.text.slice(0, 110))}${x.text.length > 110 ? '…' : ''}</p></div>`).join('') || none('읽다가 마음에 남은 구절을 눌러 적어 보세요.'), more('notes', '적기')); },
     routine: () => day ? card('루틴', `${dn} / ${rt.length}`, `<div>${rt.map(r => rtRow(r, t)).join('')}</div>`, more('log-routine', '관리')) : card('루틴', '', rt.map(r => { const n = D.filter(d => d <= t && routines(d).find(y => y.id === r.id)?.done).length; return `<div><div class="row sp"><span>${esc(r.name)}</span><small>${n}일</small></div>${barP(n / D.length * 100)}</div>`; }).join('')),
     event: () => { const l = D.flatMap(d => evs(d).map(e => [e, d])); return card('일정', `${l.length}건`, l.slice(0, 8).map(([e, d]) => evRow(e, day ? '' : d)).join('') || none('등록한 일정이 없습니다.'), btn('calAdd', '추가', 'link', 'data-k="event"')); },
-    todo: () => { const l = td.filter(x => !x.done || x.done === t).filter(x => day || !x.due || x.due <= R[1]); const f = on('work') ? workFold(t) : '', c = l.filter(x => !x.done).length; return card('할일', f ? `할일 ${c}, 업무 ${workLeft(dayWork(t))}` : `${c}건`, (l.slice(0, 6).map(x => todoRow(x)).join('') || (f ? '' : none('남은 할일이 없습니다.'))) + f, btn('calAdd', '추가', 'link', 'data-k="todo"')); },
+    todo: () => {
+      const add1 = btn('calAdd', '추가', 'link', 'data-k="todo"'), wo = on('work');
+      if (!day) { const P = perList(R, { work: wo, go: 'dGo' }); return card(UI.scope === 'week' ? '이 주 할일' : '이 달 할일', P.n, P.html || none('이 기간에 날짜를 정한 할일이 없습니다.'), add1); }
+      const l = td.filter(x => x.done ? x.done === t : x.due && x.due <= t), nd = td.filter(x => !x.done && !x.due).length, f = wo ? workFold(t) : '', c = l.filter(x => !x.done).length;
+      return card('오늘 할일', f ? `할일 ${c}, 업무 ${workLeft(dayWork(t))}` : `${c}건`, (l.slice(0, 6).map(x => todoRow(x)).join('') || (f ? '' : none('오늘 할일이 없습니다.'))) + (l.length > 6 ? btn('go', `나머지 ${l.length - 6}건`, 'link', 'data-r="log-todo"') : '') + f + (nd ? btn('go', `날짜 없는 할일 ${nd}건`, 'link', 'data-r="log-todo"') : ''), add1);
+    },
     weight: () => card('몸무게', w ? kd(w.d) : '', (w ? `<p><span class="big">${w.kg}kg</span> ${prev ? `<small>지난 기록보다 ${(w.kg - prev.kg > 0 ? '+' : '') + (w.kg - prev.kg).toFixed(1)}kg</small>` : ''}</p>` + chart(ws) : '') + form('weight', 'h'), more('health')),
     exercise: () => { const l = exAll().filter(x => inR(x.d, R) && !isCk(x)); return card('운동', `${+t.slice(5, 7)}월 ${exOn(monR(t))}일`, (day ? exRow(t) : `<p>${D.length}일 동안 <b>${exOn(R)}일</b> 운동했어요.</p>`) + l.slice(0, 4).map(x => `<div class="item"><p>${esc(x.name)} <small>${[x.min && x.min + '분', x.sets && x.sets + '세트'].filter(Boolean).join(', ')}</small></p></div>`).join(''), more('health')); },
     diary: () => { const x = items('dia-' + t.slice(0, 7)).find(x => x.d === t); return card('일기', kd(t), x ? `<p style="white-space:pre-wrap">${esc(x.text.slice(0, 160))}</p>` : none('아직 쓰지 않았어요.'), more('log-diary', '쓰기')); },
@@ -428,7 +433,7 @@ function dayPanel(d) {
   const D = calDay(d);
   return CAL().filter(shown).map(k => {
     const l = D[k], open = UI.addK === k || UI.copy?.k === k, ed = UI.edit?.k === k;
-    return card(`${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (k === 'todo' ? workFold(d) : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy && !(k === 'event' && UI.paste) ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : `<span>${k === 'event' ? btn('pasteEv', '붙여 넣기', 'link', 'data-k="1"') : ''}${btn('addK', '+ 적기', 'link', `data-k="${k}"`)}</span>`);
+    return card(`${TOPICS[k]}`, l.length && k !== 'diary' ? esc(calText[k](l)) : '', (l.length ? `<div>${l.map(calRow[k]).join('')}</div>` : '') + (k === 'todo' ? UI.cv === 'day' ? workFold(d) : workFold(d, dayWork(d, 1), 1) : '') + (open || ed ? form(k, 'c' + d, d) + (open && !ed && !UI.copy && !(k === 'event' && UI.paste) ? btn('addK', '닫기') : '') : ''), open || ed || ((k === 'weight' || k === 'diary') && l.length) ? '' : `<span>${k === 'event' ? btn('pasteEv', '붙여 넣기', 'link', 'data-k="1"') : ''}${btn('addK', '+ 적기', 'link', `data-k="${k}"`)}</span>`);
   }).join('');
 }
 function exCard(d) { // 건강: 운동은 체크 한 번, 달마다 며칠 했는지 센다
@@ -450,6 +455,28 @@ const DL = (() => { try { return JSON.parse(localStorage.getItem('myday.dg')) ||
 const diaR = k => !k ? 'cal' : k !== 'dday' && CALS.cal.includes(k) ? 'cal/' + k : 'log-' + k; // 칸의 주소
 const diaHead = (at, title, right = '', sub = true) => { const g = dgOf(at); if (at && DL[g[0]] !== at) { DL[g[0]] = at; try { localStorage.setItem('myday.dg', JSON.stringify(DL)); } catch (e) {} }
   return `<div class="row sp dh ${sub ? '' : 'slh'}"><h1 class="${sub ? '' : 'wtt'}">${title}</h1>${right}</div><nav class="seg dgs" id="dtabs" aria-label="다이어리 묶음">${DG.map(([k, l]) => `<button data-a="dg" data-k="${k}" aria-pressed="${k === g[0]}">${l}</button>`).join('')}</nav>${sub && g[2].length ? `<div class="subs" id="dsubs" role="group" aria-label="${g[1]} 안의 칸">${g[2].map(k => `<button data-a="cf" data-k="${k}" aria-pressed="${k === at}">${TOPICS[k]}</button>`).join('')}</div>` : ''}`; };
+// 할일을 기간으로 나눈다. 오늘: 밀린 것과 오늘 것, 주간·월간: 그 기간에 날짜가 있는 것(할일과 업무)을 날짜별로
+function perList(R, o = {}) {
+  const seen = o.seen || new Set(); let left = 0, all = 0;
+  const L = days(R).map(x => {
+    const W = o.work === false ? { w: [], g: [] } : dayWork(x, 1), l = [...calDay(x).todo.map(y => [!!y.done, todoRow(y, o.ed)]), ...W.w.filter(y => !seen.has(y.id) && seen.add(y.id)).map(y => [!wOpen(y), wTick(y)]), ...W.g.map(y => [!!regDone(y, x), regRow(y)])].filter(y => !o.open || !y[0]).sort((a, b) => a[0] - b[0]);
+    all += l.length; left += l.filter(y => !y[0]).length;
+    return l.length ? `<div class="pdl"><button class="link pd" data-a="${o.go || 'cd'}" data-d="${x}" aria-label="${kd(x)} 자세히 보기">${kd(x)}${x === ymd() ? ' 오늘' : ''}</button>${l.map(y => y[1]).join('')}</div>` : '';
+  }).filter(Boolean);
+  return { left, all, n: left ? `남은 ${left}건` : all ? '모두 끝냄' : '없음', html: L.slice(0, 7).join('') + (L.length > 7 ? fold('per-more', `나머지 ${L.length - 7}일`, L.slice(7).join('')) : '') };
+}
+function perTodo(R, v, F) {
+  const P = perList(R);
+  return `<section class="card">${fold('per-' + (F || 'all'), `<h2>${v === 'week' ? '이 주' : +R[0].slice(5, 7) + '월'} 할일 <small>${P.n}</small></h2>`, P.html || none('이 기간에 날짜를 정한 할일이 없습니다.'), F === 'todo')}</section>`;
+}
+function todoAll() { // 할일 전체 목록: 겹치지 않게 오늘, 이 주, 이 달, 그 뒤로 나눈다
+  const t = ymd(), we = add(t, 6 - toD(t).getDay()), me = monR(t)[1], end = we > me ? we : me, T = todos(), op = T.filter(x => !x.done), seen = new Set(dayWork(t).w.map(x => x.id)), W = dayWork(t);
+  const sec = (k, h, n, body, open) => n ? `<section class="card">${fold('tl-' + k, `<h2>${h} <small>${n}건</small></h2>`, body, open)}</section>` : '';
+  const now = op.filter(x => x.due && x.due <= t), wk = we > t ? perList([add(t, 1), we], { open: 1, ed: 1, seen, go: 'dGo' }) : { left: 0 }, mo = me > we ? perList([add(we > t ? we : t, 1), me], { open: 1, ed: 1, seen, go: 'dGo' }) : { left: 0 };
+  const far = op.filter(x => x.due > end), fw = works().filter(x => wOpen(x) && !seen.has(x.id) && (x.due || x.chk) > end), nd = op.filter(x => !x.due), dn = T.filter(x => x.done).sort((a, b) => b.done.localeCompare(a.done));
+  return `<section class="card"><h2>오늘 할일 <small>${now.length + workLeft(W)}건</small></h2>${now.map(x => todoRow(x, 1)).join('') + workFold(t) || none('오늘 할일이 없습니다.')}</section>`
+    + sec('w', '이 주에 할 일', wk.left, wk.html, true) + sec('m', '이 달에 할 일', mo.left, mo.html, true) + sec('f', '그 뒤에 할 일', far.length + fw.length, far.map(x => todoRow(x, 1)).join('') + fw.map(wTick).join('')) + sec('n', '날짜를 정하지 않은 할일', nd.length, nd.map(x => todoRow(x, 1)).join(''), true) + sec('d', '끝낸 할일', dn.length, dn.slice(0, 100).map(x => todoRow(x, 1)).join(''));
+}
 function vCal() {
   const d = UI.cd, t = ymd(), y = +d.slice(0, 4), m = +d.slice(5, 7), v = UI.cv, F = cf(), H = UI.tab === 'health', on1 = CAL().filter(shown);
   const w0 = add(d, -toD(d).getDay()), first = d.slice(0, 8) + '01', last = ymd(new Date(y, m, 0));
@@ -475,7 +502,7 @@ function vCal() {
   return `<div class="stack">${H ? calHead('건강', v) : diaHead(F, F ? TOPICS[F] : '전체', calSeg(v))}
   <div class="row sp slh">${btn('cMove', '이전', 'pill', 'data-n="-1"')}<button data-a="cd" data-t="1" data-d="${t}" aria-label="오늘로 가기" style="padding:0 6px;white-space:normal"><b>${title}</b></button>${btn('cMove', '다음', 'pill', 'data-n="1"')}</div>
   ${H ? (v === 'day' ? `<div data-slide>${exCard(d)}</div>` : exCard(d)) : ''}
-  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F === 'ledger' ? `<div class="grid">${fixCard(d.slice(0, 7))}${payBox()}</div>` : ''}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
+  ${v === 'day' && hol(d) ? `<p class="sun"><b>${hol(d)}</b></p>` : ''}${body}${H ? wtCard(d) + '</div>' : `${v !== 'day' ? `${shown('todo') ? perTodo(R, v, F) : ''}<h2 id="dayhead">${kd(d)}${hol(d) ? ` <small class="sun">${hol(d)}</small>` : ''}</h2>` : ''}<div class="grid" ${v === 'day' ? 'data-slide' : ''}>${dayPanel(d)}</div>${tot}${F === 'ledger' ? `<div class="grid">${fixCard(d.slice(0, 7))}${payBox()}</div>` : ''}${F && SFS[F] ? btn('calStat', TOPICS[F] + ' 통계 보기') : ''}${F ? btn('go', TOPICS[F] + ' 전체 목록', 'btn2', `data-r="log-${F}"`) : ''}</div>`}`;
 }
 
 /* ---------- 통계 ---------- */
@@ -619,13 +646,13 @@ const LOG = {
   exercise: () => form('exercise') + (exAll().slice(0, 80).map(x => `<div class="item"><p class="grow"><b>${esc(x.name)}</b> ${[x.min && x.min + '분', x.sets && x.sets + '세트', esc(x.memo)].filter(Boolean).join(', ')}<br><small>${kd(x.d)}</small></p>${acts('exercise', x)}</div>`).join('') || none('첫 운동을 적어 보세요.')),
   ledger: () => { const l = led(UI.month), out = sum(l, '지출'), by = CATS.map(c => [c, sum(l.filter(x => x.cat === c), '지출')]).filter(x => x[1]).sort((a, b) => b[1] - a[1]); const fx = fixSum(UI.month); return form('ledger') + monthNav() + `<p>매일 지출 <span class="big">${won(out)}</span></p><p class="dim">고정지출 ${won(fx)}, 모두 더한 지출 ${won(out + fx)}, 수입 ${won(sum(l, '수입'))}</p>` + by.map(([c, n]) => `<div><div class="row sp"><span>${c}</span><span>${won(n)}</span></div>${barP(n / out * 100)}</div>`).join('') + (l.map(x => `<div class="item"><p class="grow"><b class="${x.k === '수입' ? 'link' : ''}" style="padding:0">${x.k === '수입' ? '+' : ''}${won(x.amt)}</b> ${esc(x.memo || x.cat)}<br><small>${kd(x.d)} · ${esc(x.cat)}${x.pay ? ' · ' + esc(x.pay) : ''}</small></p>${acts('ledger', x)}</div>`).join('') || none('이 달의 내역이 없습니다.')); },
   event: () => { const t = ymd(), l = Array.from({ length: 60 }, (_, i) => add(t, i)).flatMap(d => evs(d).map(e => [e, d])), seen = new Set(), u = l.filter(([e]) => !seen.has(e.id) && seen.add(e.id)), old = items('event').filter(e => !seen.has(e.id)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 30); return form('event') + '<h3>다가오는 일정</h3>' + (u.map(([e, d]) => evRow(e, d, 1)).join('') || none('60일 안에 일정이 없습니다.')) + (old.length ? '<h3>그 밖의 일정</h3>' + old.map(e => evRow(e, e.d, 1)).join('') : ''); },
-  todo: () => form('todo') + workFold(ymd()) + (todos().slice(0, 150).map(x => todoRow(x, 1)).join('') || none('할일을 추가해 보세요.')),
+  todo: () => `<section class="card">${form('todo')}</section>${todoAll()}`,
   diary: () => form('diary') + monthNav() + (items('dia-' + UI.month).sort((a, b) => b.d.localeCompare(a.d)).map(x => `<div class="item"><div class="grow"><small>${kd(x.d)}</small><p>${esc(x.text)}</p></div><div>${acts('diary', x)}</div></div>`).join('') || none('이 달의 일기가 없습니다.')),
   routine: () => { const t = ymd(), off = Store.get('routine').off || {}; return routines(t).map(r => `<div class="item">${rtRow(r, t)}${r.own ? acts('routine', r) : btn('rtOff', '숨기기', 'link', `data-id="${r.id}"`)}</div>`).join('') + Object.keys(off).filter(k => off[k]).map(k => `<div class="item"><span class="grow dim">${AUTO[k]?.[0] || '기도'}</span>${btn('rtOff', '다시 보이기', 'link', `data-id="${k}"`)}</div>`).join('') + form('routine'); },
   dday: () => form('dday') + (ddays().map(ddRow).join('') || none('시험일이나 기념일을 적으면 며칠 남았는지 오늘 화면에 나옵니다.')),
   study: () => { const d = dues(), x = d.find(y => y.id === UI.card) || d[0]; return (x ? `<div class="quote stack" style="gap:8px"><small>오늘 볼 카드 ${d.length}장</small><h3>${esc(x.q)}</h3>${UI.flip === x.id ? `<p style="white-space:pre-wrap">${esc(x.a)}</p><div class="row">${btn('stu', '아직', 'btn2 grow', `data-id="${x.id}" data-n="0"`)}${btn('stu', '알아요', 'btn grow', `data-id="${x.id}" data-n="1"`)}</div>` : btn('flip', '답 보기', 'btn', `data-id="${x.id}"`)}</div>` : none('오늘 볼 카드가 없습니다.')) + form('study') + items('study').map(y => `<div class="item"><p class="grow">${esc(y.q)}<br><small>다음 복습 ${kd(y.due)}</small></p>${acts('study', y)}</div>`).join(''); }
 };
-const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack ${k === 'work' && UI.wo ? 'wst' : ''}">${g === 'health' ? `<div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', '건강으로', 'pill', 'data-r="health"')}</div>` : k === 'work' && UI.wo ? diaHead('work', esc(UI.wo), `<div class="row">${btn('woMove', '이전', 'pill', `data-n="-1" ${wNext(-1) ? '' : 'disabled'}`)}${btn('woMove', '다음', 'pill', `data-n="1" ${wNext(1) ? '' : 'disabled'}`)}</div>`, false) : diaHead(k === 'fixed' ? 'ledger' : k, TOPICS[k], CALS.cal.includes(k) && k !== 'dday' ? calSeg('') : '') + (CALS.cal.includes(k) && k !== 'dday' ? '<h2>전체 목록</h2>' : '')}${k === 'work' ? vWork() : k === 'meet' ? vMeet() : k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
+const vLog = () => { const k = UI.topic, g = home(k); return `<div class="stack ${k === 'work' && UI.wo ? 'wst' : ''}">${g === 'health' ? `<div class="row sp"><h1>${TOPICS[k]}</h1>${btn('go', '건강으로', 'pill', 'data-r="health"')}</div>` : k === 'work' && UI.wo ? diaHead('work', esc(UI.wo), `<div class="row">${btn('woMove', '이전', 'pill', `data-n="-1" ${wNext(-1) ? '' : 'disabled'}`)}${btn('woMove', '다음', 'pill', `data-n="1" ${wNext(1) ? '' : 'disabled'}`)}</div>`, false) : diaHead(k === 'fixed' ? 'ledger' : k, TOPICS[k], CALS.cal.includes(k) && k !== 'dday' ? calSeg('') : '') + (CALS.cal.includes(k) && k !== 'dday' ? '<h2>전체 목록</h2>' : '')}${k === 'work' ? vWork() : k === 'meet' ? vMeet() : k === 'fixed' ? fixCard(ymd().slice(0, 7)) + payBox() : k === 'todo' ? LOG.todo() : `<section class="card">${LOG[k]()}</section>${k === 'ledger' ? fixCard(UI.month) + payBox() : ''}`}</div>`; };
 const SIZES = [[0.9, '작게'], [1, '보통'], [1.15, '크게'], [1.3, '더 크게'], [1.45, '최대']];
 // 계정 동기화 칸. 비밀번호는 어디에도 저장하지 않는다
 const when = t => { const d = new Date(t); return (ymd(d) === ymd() ? '오늘' : md(ymd(d))) + ' ' + d.toTimeString().slice(0, 5); };
@@ -761,11 +788,11 @@ function dayWork(d, only) { // only: 그날이 마감이나 점검일인 것만 
   const t = ymd(), on = x => regNext(x, d) === d && d >= (x.from || t);
   if (only || d !== t) return { g: items('reg').filter(on).map(x => ({ ...x, due: d, late: d < t && !regDone(x, d) ? d : '' })), w: works().filter(x => x.due === d || (wOpen(x) && x.chk === d)) };
   const back = items('reg').flatMap(x => Store.ids('regd-').flatMap(id => items(id)).filter(y => y.d === t && y.id.startsWith(x.id + '_')).map(y => ({ ...x, due: y.id.slice(-10), late: '' }))); // 오늘 체크한 것은 오늘까지 보인다
-  return { g: [...regNeed(), ...back], w: [...wNeed(), ...works().filter(x => x.done === t)] };
+  return { g: [...regNeed().filter(x => x.due <= t), ...back], w: [...wNeed(), ...works().filter(x => x.done === t)] };
 }
 const workLeft = ({ g, w }) => g.filter(x => !regDone(x, x.due)).length + w.filter(wOpen).length;
-const workFold = (d, W = dayWork(d)) => { const L = [...W.g.map(x => [regDone(x, x.due) ? 1 : 0, x.due, regRow(x)]), ...W.w.map(x => [wOpen(x) ? 0 : 1, x.due || x.chk || '', wTick(x)])].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).map(x => x[2]), n = workLeft(W);
-  return L.length ? `<div class="tw">${fold('todo-work', `<b>${d === ymd() ? '챙길 업무' : '이날 업무'}</b> <small>${n ? n + '건' : '모두 끝냄'}</small>`, `<div>${L.slice(0, 5).join('')}</div>${L.length > 5 ? fold('todo-more', `나머지 ${L.length - 5}건`, `<div>${L.slice(5).join('')}</div>`) : ''}${btn('go', '업무판 열기', 'link', 'data-r="log-work"')}`, true)}</div>` : ''; };
+const workFold = (d, W = dayWork(d), only) => { const L = [...W.g.map(x => [regDone(x, x.due) ? 1 : 0, x.due, regRow(x)]), ...W.w.map(x => [wOpen(x) ? 0 : 1, x.due || x.chk || '', wTick(x)])].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).map(x => x[2]), n = workLeft(W);
+  return L.length ? `<div class="tw">${fold('todo-work', `<b>${d === ymd() && !only ? '챙길 업무' : '이날 업무'}</b> <small>${n ? n + '건' : '모두 끝냄'}</small>`, `<div>${L.slice(0, 5).join('')}</div>${L.length > 5 ? fold('todo-more', `나머지 ${L.length - 5}건`, `<div>${L.slice(5).join('')}</div>`) : ''}${btn('go', '업무판 열기', 'link', 'data-r="log-work"')}`, true)}</div>` : ''; };
 const calWork = d => { if (UI.tab === 'health' || !shown('todo')) return []; const W = dayWork(d, 1); return [...W.w.map(x => [x.title, !wOpen(x)]), ...W.g.map(x => [x.title, !!regDone(x, d)])].sort((a, b) => a[1] - b[1]); }; // 달력 칸에 쓰는 업무
 const regBox = l => l.length ? `<section class="card"><h2>정기 업무 <small>${l.length}가지</small></h2>${[...new Set(l.map(x => x.cat || ''))].sort((a, b) => !a - !b || a.localeCompare(b)).map(c => { const g = l.filter(x => (x.cat || '') === c), n = g.filter(x => x.late).length; return fold('r-' + c, `<b>${esc(c) || '그 밖'}</b> <small>${g.length}가지${n ? `, <span class="danger">지남 ${n}</span>` : ''}</small>`, `<div>${g.map(x => regRow(x, 1)).join('')}</div>`, l.length < 6); }).join('')}</section>` : '';
 const wRow = (x, tag) => {
@@ -962,6 +989,7 @@ const A = {
   },
   endCopy: () => { endCopy(); UI.addK = null; render(); },
   addK: d => { endCopy(); UI.edit = null; UI.addK = d.k || null; render(); const f = document.querySelector(`[data-form=${d.k || 'x'}]`); if (f && d.k) f.scrollIntoView({ block: 'center' }); },
+  dGo: d => { Object.assign(UI, { cd: d.d, cv: 'day', addK: null }); route(diaR('todo')); },
   calAdd: d => { Object.assign(UI, { cd: ymd(), cv: 'day', cf: d.k, addK: d.k }); route(home(d.k) === 'cal' ? diaR(d.k) : home(d.k)); }, calTopic: d => { Object.assign(UI, { cd: ymd(), cv: 'month', cf: d.k, addK: null }); route(home(d.k) === 'cal' ? diaR(d.k) : home(d.k)); },
   openCh: d => { UI.found = null; openCh(+d.b, +d.c); },
   readChk: d => { const k = d.b + '-' + d.c, was = readMap()[k]; Store.patch(readDoc(), { c: { [k]: was ? null : ymd() } }); toast(was ? '읽음 표시를 지웠습니다.' : refName(+d.b, +d.c) + ' 읽음'); },
