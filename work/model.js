@@ -1,18 +1,18 @@
 // 기록을 읽고 세는 곳. 화면마다 따로 세지 않고 모두 여기의 함수를 쓴다(그래서 숫자가 늘 맞는다).
 // 과, 종목, 단계의 이름과 업무 내용은 모두 사용자의 기록에 있다. 이 파일에는 적지 않는다.
-const S3 = ['할 일', '했음', '점검 끝'], REP = [['day', '상시·일일'], ['week', '주간'], ['mon', '월간'], ['year', '연간'], ['any', '있을 때만']];
+const S3 = ['미완료', '완료', '점검 완료'], REP = [['day', '상시·일일'], ['week', '주간'], ['mon', '월간'], ['year', '연간'], ['any', '수시']];
 const md = d => +d.slice(5, 7) + '월 ' + +d.slice(8) + '일', dw = d => DOW[toD(d).getDay()];
 const kd = d => (d.slice(0, 4) !== ymd().slice(0, 4) && Math.abs(gap(ymd(), d)) > 60 ? d.slice(0, 4) + '년 ' : '') + md(d) + ' ' + dw(d) + '요일';
 const hm = s => { if (!s) return ''; const [h, m] = s.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (m ? ' ' + m + '분' : ''); };
 const eom = (y, m) => new Date(y, m + 1, 0).getDate(); // m 은 0부터
 
-/* ---------- 기록 꺼내기와 넣기 ---------- */
+/* ---------- 기록 꺼내기와 등록 ---------- */
 let memoOf = null, memo = {};
 function all(kind) { // 종류 하나의 기록 모두. 기록이 바뀔 때만 다시 만든다
   if (memoOf !== Store.all()) { memoOf = Store.all(); memo = {}; }
   return memo[kind] ??= Store.ids(kind + '-').flatMap(doc => Object.entries(Store.get(doc).i || {}).filter(([, v]) => v).map(([id, v]) => ({ id, doc, ...v })));
 }
-const ME = { id: 'me', k: 'me', n: '내 일' }, draft = { x: null }; // draft: 아직 아무것도 적지 않은 새 회의록. 처음 적을 때 저장한다
+const ME = { id: 'me', k: 'me', n: '개인 업무' }, draft = { x: null }; // draft: 아직 아무것도 적지 않은 새 회의록. 처음 적을 때 저장한다
 const one = (kind, id) => kind === 'place' && id === 'me' ? ME : all(kind).find(x => x.id === id) || (kind === 'meet' && draft.x?.id === id ? draft.x : undefined);
 const docOf = (kind, d) => kind + '-' + (kind === 'meet' ? (d || ymd()).slice(0, 7) : /^(task|log|att|evt|note)$/.test(kind) ? (d || ymd()).slice(0, 4) : 'all');
 function put(kind, id, v, d) {
@@ -31,7 +31,7 @@ const places = (k, hid) => all('place').filter(x => (!k || x.k === k) && (hid ||
 const pn = id => one('place', id)?.n || '없어진 곳';
 const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : (x.p || []).length ? x.p.map(pn).join(', ') : '공통';
 
-/* ---------- 업무: 되풀이 업무는 마감마다 따로 상태를 적는다 ---------- */
+/* ---------- 업무: 정기 업무는 마감마다 따로 상태를 적는다 ---------- */
 const logId = (x, due) => x.id + '_' + due;
 const st = (x, due) => x.rep ? one('log', logId(x, due)) || { s: 0 } : x;
 function occ(x, d) { // d 가 들어 있는 주, 달, 해의 마감일
@@ -52,10 +52,10 @@ function lateOf(x, t = ymd()) { // 놓친 마감 가운데 가장 최근 것
 function due1(x, t = ymd()) { // 화면의 단추가 다루는 마감: 놓친 것, 이번 것, 다음 것 차례
   if (!x.rep) return x.due || ''; if (x.rep === 'any') return ''; const l = lateOf(x, t); if (l) return l; let d = occ(x, t); while (d < from(x)) d = step(x, d, 1); return d;
 }
-function pend(t = ymd()) { // 아직 안 한 일 모두. 되풀이 업무는 놓친 것과 다음 것만
+function pend(t = ymd()) { // 아직 안 한 일 모두. 정기 업무는 놓친 것과 다음 것만
   const out = [];
   all('task').forEach(x => {
-    if (x.rep === 'any') return; // 있을 때만 하는 일은 '있음'을 눌러 한 번짜리 업무를 만들 때 비로소 할 일이 된다
+    if (x.rep === 'any') return; // 수시 업무은 '있음'을 눌러 한 번짜리 업무를 만들 때 비로소 할 일이 된다
     const soon = d => !isP(x) || (d && d <= add(t, 7)); // 쌓아 가는 업무는 진행률 칸에 있으니 마감이 가까울 때만 할 일에 나온다
     if (!x.rep) { if (!x.s && soon(x.due)) out.push({ x, due: x.due || '' }); return; }
     const l = lateOf(x, t); if (l) out.push({ x, due: l });
@@ -74,15 +74,15 @@ function tiles(t = ymd()) {
 }
 const at = (x, id) => (x.p || []).includes(id);
 const left = (id, P = pend()) => P.filter(i => id === '' ? !(i.x.p || []).length && (!i.x.lv || i.x.lv === 'c') : at(i.x, id));
-function setS(x, due, s) { // 상태를 바꾸면 한 날과 점검한 날이 남아 현황이 저절로 쌓인다
+function setS(x, due, s) { // 상태를 바꾸면 완료일과 점검일이 남아 현황이 저절로 쌓인다
   const o = st(x, due), t = ymd(), v = { s, d1: s ? o.d1 || t : '', d2: s === 2 ? t : '' }; if (isP(x) && !s && o.s) v.pc = 0; // 다 한 것을 되돌리면 처음부터
   if (x.rep) put('log', logId(x, due), { k: x.id, due, ...v }, due); else put('task', x.id, v);
 }
 
-// 쌓아 가는 업무는 했는지가 아니라 몇 %인지로 점검한다. 연간 업무는 따로 정하지 않으면 %로 본다
+// 쌓아 가는 업무는 완료 여부가 아니라 몇 %인지로 점검한다. 연간 업무는 따로 정하지 않으면 %로 본다
 const isP = x => !!(x.rep !== 'day' && x.rep !== 'any' && (x.pct ?? (x.rep === 'year' ? 1 : 0)));
 const pcOf = (x, due) => { const o = st(x, due); return o.s ? 100 : o.pc || 0; };
-function setPc(x, due, n) { // 100%가 되면 했음이 되고, 점검한 날마다 그때의 %가 남는다
+function setPc(x, due, n) { // 100%가 되면 했음이 되고, 점검일마다 그때의 %가 남는다
   n = Math.min(100, Math.max(0, Math.round(n / 5) * 5)); if (n === pcOf(x, due)) return; const o = st(x, due), t = ymd(), v = { pc: n, h: { [t]: n }, s: n === 100 ? 1 : 0, d1: n === 100 ? o.d1 || t : '', d2: '' };
   if (x.rep) put('log', logId(x, due), { k: x.id, due, ...v }, due); else put('task', x.id, v);
 }
@@ -96,15 +96,19 @@ function span(kind, n, t = ymd()) { // 한 달, 분기, 반기, 1년. n 은 앞�
 }
 function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
   const inR = d => d && d >= a && d <= b, out = [], daily = {};
-  all('task').forEach(x => { if (at(x, id) && !x.rep && x.s && inR(x.d1)) out.push([x.d1, x.t, x.s === 2 ? '점검 끝' : '했음', 'task/' + x.id, 't']); });
+  all('task').forEach(x => { if (at(x, id) && !x.rep && x.s && inR(x.d1)) out.push([x.d1, x.t, x.s === 2 ? '점검 완료' : '완료', 'task/' + x.id, 't']); });
   all('log').forEach(l => { const x = l.s && inR(l.d1) && one('task', l.k); if (!x || !at(x, id)) return;
     if (x.rep === 'day') { const k = x.id + l.d1.slice(0, 7); daily[k] ??= [l.d1, x.t, 0, 'task/' + x.id, 't']; daily[k][2]++; if (l.d1 > daily[k][0]) daily[k][0] = l.d1; }
-    else out.push([l.d1, x.t, l.s === 2 ? '점검 끝' : '했음', 'task/' + x.id, 't']); });
+    else out.push([l.d1, x.t, l.s === 2 ? '점검 완료' : '완료', 'task/' + x.id, 't']); });
   all('task').forEach(x => { if (!isP(x) || !at(x, id)) return; (x.rep ? all('log').filter(l => l.k === x.id) : [x]).forEach(l => { const H = Object.entries(l.h || {}).filter(y => inR(y[0]) && y[1] < 100).sort((p, q) => p[0].localeCompare(q[0])); if (H.length) out.push([H.at(-1)[0], x.t, '진행률 ' + H.at(-1)[1] + '%', 'task/' + x.id, 'p']); }); });
-  Object.values(daily).forEach(x => out.push([x[0], x[1], x[2] + '번 함', x[3], x[4]]));
+  Object.values(daily).forEach(x => out.push([x[0], x[1], x[2] + '번 완료', x[3], x[4]]));
   all('pap').forEach(x => { if (x.p === id && x.s && inR(x.d1)) out.push([x.d1, x.t, '대회 서류', 'papers/' + x.ev, 'w']); });
   all('meet').forEach(x => { if (at(x, id) && inR(x.d)) out.push([x.d, x.t, '회의', 'meet/' + x.id, 'm']); });
   all('att').forEach(x => { if (x.p === id && inR(x.d)) out.push([x.d, kindN(x.k), came(x).length + '명 참석', 'place/' + id, 'a']); });
+  all('evt').forEach(x => { // 지난 일정과 기록. 되풀이 일정은 기록이나 출석을 남긴 날만 한 것으로 본다
+    if (!at(x, id) || (x.rep && x.rep !== '없음') || !inR(x.d) || x.d > ymd()) return;
+    const k = attK(x), i = k ? out.findIndex(o => o[4] === 'a' && o[0] === x.d && o[1] === k.n) : -1, n = i < 0 ? '' : out.splice(i, 1)[0][2];
+    out.push([x.d, x.t, [n, x.pl, (x.memo || '').split('\n')[0]].filter(Boolean).join(' · '), 'cal', 'e', x]); });
   return out.sort((p, q) => q[0].localeCompare(p[0]));
 }
 
@@ -128,8 +132,11 @@ function quarter(n = 0, t = ymd()) {
 }
 
 /* ---------- 일정 ---------- */
+const isSp = p => !!(p || []).length && p.every(id => /^(spo|clu)$/.test(one('place', id)?.k)); // 종목이나 동아리만 고른 일인지. 이때는 기록 양식을 쓴다
+const attK = x => KINDS().find(k => k.n === x.t); // 출석을 세는 일정이면 그 항목
 const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
-const evOn = d => all('evt').filter(x => x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d));
+const evHit = (x, d) => x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d);
+const evOn = d => { const l = all('evt').filter(x => evHit(x, d)), of = l.map(x => x.of).filter(Boolean); return l.filter(x => !of.includes(x.id)); }; // 되풀이 일정에 그날 기록을 남기면 기록만 보인다
 function onDay(d, work, pl) { // 달력 한 칸: 일정, 대회, 회의, 업무
   const l = evOn(d).map(x => ({ k: 'evt', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).join(', '), hm(x.s), x.pl].filter(Boolean).join(' · ') }));
   all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', p: [].concat(x.p || []), m: '대회' + (x.pl ? ' · ' + x.pl : '') }); });
