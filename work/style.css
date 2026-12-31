@@ -125,3 +125,7 @@ main .calv{display:flex;flex-direction:column;gap:12px}.wk section{display:flex;
 .ft>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:6px;margin-bottom:6px}.ft b{font-size:13px;line-height:20px;font-weight:500;color:var(--mut)}.ft input{padding:0 8px!important}.fs{color:var(--ac);font-size:15px;font-weight:600}.fs:empty{display:none}.mk{gap:8px}
 #prt{display:none}
 @media print{body.pr{display:block;height:auto;overflow:visible;background:#fff;padding:0;color:#000}html:has(body.pr){height:auto}body.pr>*:not(#prt){display:none!important}body.pr>#prt{display:block}#prt h1{margin-bottom:12px;font-size:22px;text-align:center}#prt h2{margin:16px 0 6px;font-size:15px;break-after:avoid}#prt tr{break-inside:avoid}#prt table{width:calc(100% - 2px)!important;font-size:13px;line-height:19px;margin-bottom:6px}#prt th{font-size:13px;color:#000;font-weight:600}#prt p{font-size:13px;font-weight:600}@page{margin:16mm}}
+
+/* 뼈대와 살: 문구 고르기, +로 붙이는 칸 */
+.ph button:not(.lk){min-height:40px;padding:0 12px;font-weight:500}.box>.ph{margin-bottom:14px}.plus button{border-style:dashed;color:var(--ac)}.fl>:is(input,textarea){margin-bottom:16px}.fl>.in,.fl>.two,.fl>.chips{margin-bottom:14px}.box small .warn{font-weight:600}
+.tidy{margin:0 -16px 8px;padding:8px 16px 0;background:var(--wl)}.tidy h3{padding:0;color:var(--warn)}.tidy .row:first-of-type{border-top:0}.tidy .lk{color:var(--warn)}.afb>.seg{margin-bottom:16px}.row span>.tag{vertical-align:1px}
