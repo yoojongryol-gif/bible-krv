@@ -156,3 +156,9 @@ main .calv{display:flex;flex-direction:column;gap:12px}.wk section{display:flex;
 .who{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start}.who>span{padding-top:10px;font-size:14px;color:var(--mut)}.who .chips{gap:6px}.who .chips button{min-height:40px;padding:0 12px;font-size:14px}
 .month,.swp{touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .chips [data-k=er]{padding:0 12px}
+/* 버전 32: 칸은 들어갈 글자 길이만큼만 */
+input[type=date]:not([data-w]){max-width:180px}input[type=time]:not([data-w]){max-width:160px}input[type=number]{max-width:110px}
+@media(min-width:900px){input:is([type=date],[type=time],[type=number]):not([data-w]){min-height:42px;font-size:15px}input[type=date]:not([data-w]){width:165px}input[type=time]:not([data-w]){width:145px}
+.when,.two:has(>.in){display:flex;flex-wrap:wrap;gap:12px}.when>.in,.two>.in{flex:none}.two>.in>input:not([type]),.two>.in>input[type=text]{width:220px}
+.box input:not([type]):not([data-w],.agt input,.quick input),.box input:is([type=text],[type=email],[type=password]):not([data-w]){max-width:420px}.mini>.b1{margin-right:auto}.quick .mini>.b1{margin-right:0}.box textarea:not([data-m],[data-w]){max-width:560px;min-height:72px}}
+@media(min-width:900px){.solo>.box.stack{align-items:start}}
