@@ -4,7 +4,8 @@ const S3 = ['미완료', '완료', '점검 완료'], REP = [['day', '상시·일
 const md = d => +d.slice(5, 7) + '월 ' + +d.slice(8) + '일', dw = d => DOW[toD(d).getDay()];
 const kd = d => (d.slice(0, 4) !== ymd().slice(0, 4) && Math.abs(gap(ymd(), d)) > 60 ? d.slice(0, 4) + '년 ' : '') + md(d) + ' ' + dw(d) + '요일';
 const hm = s => { if (!s) return ''; const [h, m] = s.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (m ? ' ' + m + '분' : ''); };
-const hms = x => hm(x.s) + (x.s2 ? `~${hm(x.s2)}` : ''); // 시작~종료
+const hmE = x => !x.s2 ? '' : '~' + (x.s && (x.s < '12') === (x.s2 < '12') ? hm(x.s2).slice(3) : hm(x.s2)); // 종료. 오전·오후가 같으면 한 번만 적는다
+const hms = x => hm(x.s) + hmE(x); // 시작~종료
 const eom = (y, m) => new Date(y, m + 1, 0).getDate(); // m 은 0부터
 
 /* ---------- 기록 꺼내기와 등록 ---------- */
