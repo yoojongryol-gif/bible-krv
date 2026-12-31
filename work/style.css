@@ -202,3 +202,17 @@ main .calv{display:flex!important;flex-flow:row wrap!important;align-items:cente
 main.cols>.calv{align-content:flex-start}
 /* 버전 36: PC에서도 일정 목록은 달력 아래. 칸을 옆으로 채워 길어지지 않게 한다 */
 @media(min-width:900px){main.cal{grid-template-columns:minmax(0,1fr)!important}.cal .month button{min-height:max(64px,calc((100vh - 400px)/6))}.cal .dayb{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 12px;max-height:none;overflow:visible;padding-bottom:16px}.cal .dayb>:is(h2,.emp){grid-column:1/-1}.cal .dayb>:is(.row.ev,.addd,.emp){margin:0;padding-bottom:8px}.cal .dayb>.addd{min-height:52px;padding:0}}
+/* 버전 37: 홈의 칸을 접고 펴고, PC에서는 끌어서 늘이고 줄인다 */
+.fdb{display:grid;place-items:center;width:44px;height:44px;margin-right:-12px;border-radius:50%}.fdb .ch{transition:transform .15s}.fdb[aria-expanded=true] .ch{transform:rotate(90deg)}.box>h2>span:has(.fdb){display:inline-flex;align-items:center;gap:4px;flex:none}.fd{padding-bottom:0!important}
+.grip{display:none}.duo{display:flex;flex-direction:column;gap:12px}
+@media(min-width:900px){
+.board{grid-template-columns:minmax(0,var(--c)) minmax(0,var(--c2))!important}.board>div:last-child{position:relative}
+.board .duo{position:relative;grid-column:1/-1;grid-row:calc(var(--tr,1) + 2);min-height:0;flex-direction:row;gap:12px}
+.board .duo>.box{height:auto;min-height:0;max-height:100%;overflow:auto}.board .duo>.todob{flex:var(--tn) 1 0;min-width:0}.board .duo>.pcx{flex:calc(100 - var(--tn)) 1 0;min-width:0}.board .duo>.fd{flex:0 0 180px;align-self:flex-start}.board .duo>.fd:only-of-type{flex:1}
+.board.rz>div:first-child{grid-template-rows:max-content minmax(90px,var(--r)) minmax(90px,var(--r2))}.board.rz>div:has(>.card:first-child){grid-template-rows:max-content max-content minmax(90px,var(--r)) minmax(90px,var(--r2))!important}.board.rz .calb{min-height:0;overflow:auto}
+.board.dn>div:first-child{grid-template-rows:max-content minmax(0,1fr) max-content}.board.dn>div:has(>.card:first-child){grid-template-rows:max-content max-content minmax(0,1fr) max-content!important}.board.dn .duo>.fd{flex:1}
+.board .calb.fd{min-height:0}.board .evs.fd{flex:none;min-height:0}.board .fdb{width:32px;height:32px;margin-right:-8px}
+.grip{display:block;position:absolute;z-index:3;touch-action:none;outline-offset:-3px}.grip:after{content:'';position:absolute;inset:0;margin:auto;border-radius:9px;background:#C3CCD6;transition:background .15s}.grip:is(:hover,.on,:focus-visible):after{background:var(--ac)}
+.gc{left:-16px;top:0;bottom:0;width:16px;cursor:col-resize}.gc:after{width:4px;height:44px}.gr{left:0;right:0;top:-12px;height:12px;cursor:row-resize}.gr:after{width:44px;height:4px}.board .gt{position:relative;flex:0 0 12px;margin:0 -12px;cursor:col-resize}.gt:after{width:4px;height:36px}
+.gz{user-select:none;-webkit-user-select:none}}
+.fd>h2>small{margin:0 auto 0 8px}@media(min-width:900px){.board.dn .gr{display:none}}
