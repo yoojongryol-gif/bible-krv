@@ -97,9 +97,9 @@ const SC = {
     ${k === 'c' ? `<div class="gb">${np.length ? box('담당 미정', np.map(i => row(i, 1)).join(''), np.length) : ''}${grp('div', '분과', '행정')}</div><div class="gc">${grp('spo', '종목', '실무')}</div>` : `<div class="gb">${k === 'u' ? box('소속 미정', nu.map(i => row(i, 1)).join('')) : k === 'd' ? box('', dn.map(i => row(i, 1)).join('') + (cl.map(g => (g ? `<h3>${esc(g)}</h3>` : '') + clu.filter(x => (x.g || '') === g).map(pl).join('')).join('') || none('등록된 동아리가 없습니다') + go('setup', '설정에서 추가', 'lk'))) : up(k)}</div>`}${more}</main>`;
   },
   place(id) {
-    const p = one('place', id); if (!p) return gone(); const spo = p.k !== 'div', tabs = spo ? p.k === 'me' ? [['now', '현황'], ['todo', '업무']] : p.k === 'spo' ? [['now', '활동'], ['att', '출석']] : [['now', '활동'], ['todo', '업무' + (left(id).length ? ' ' + left(id).length : '')]] : [['now', '현황'], ['todo', '업무'], ['tour', '행사'], ['meet', '회의']];
+    const p = one('place', id); if (!p) return gone(); const spo = p.k !== 'div', tabs = spo ? p.k === 'me' ? [['now', '현황'], ['todo', '업무']] : p.k === 'spo' ? [['now', '활동'], ['att', '출석']] : [['now', '활동'], ['todo', '업무' + (left(id).length ? ' ' + left(id).length : '')]] : [['now', '현황'], ['todo', '업무'], ...(tourL(p.id).length ? [['tour', '행사']] : [])]; // 회의록은 공통이라 회의 화면에만 둔다. 행사는 맡은 것이 있을 때만
     const tb = tabs.some(x => x[0] === v('pt' + p.k)) ? v('pt' + p.k) : 'now', k = { div: '행정', spo: '실무', clu: p.g || '동아리', me: '개인 처리 업무' }[p.k];
-    const body = { now: () => nowTab(p), todo: () => todoTab(p, spo), tour: () => tourTab(p), meet: () => { const l = all('meet').filter(x => at(x, id)).sort((a, b) => b.d.localeCompare(a.d)); return box('', list(l, mLine, '아직 회의록이 없습니다')) + go('meet/new/' + id, '+ 회의록', 'dash'); }, att: () => attTab(p) }[tb]();
+    const body = { now: () => nowTab(p), todo: () => todoTab(p, spo), tour: () => tourTab(p), att: () => attTab(p) }[tb]();
     return top(esc(p.n), esc([k, p.who && '담당 ' + p.who].filter(Boolean).join(' · ')), plus('add/' + id, /^(spo|clu)$/.test(p.k) ? '활동' : '업무'), 'org') + `<main>${seg('pt' + p.k, tabs, tb)}${body}</main>`;
   },
   all(tab) {
@@ -187,7 +187,7 @@ const SC = {
   },
   meet(id) {
     const x = one('meet', id); if (!x) return gone(); const T = mtT(id), A = x.ag || [];
-    const info = `<div class="stack"><div><p class="lb">소속</p>${mSeg(x, 'lv', [...'abcd'].map(i => [i, esc(lv(i))]), x.lv || 'c')}</div>${mf(x, 't', '회의명')}<div class="two">${mf(x, 'd', '날짜', 'type="date"')}${mf(x, 's', '시간', 'type="time"')}</div>${mf(x, 'pl', '장소')}<div><p class="lb">담당</p>${picker('mp', x.p || [], p => `data-a="mp" data-id="${id}" data-p="${p}"`)}</div>${draft.x === x ? '' : `<div class="end">${btn('delMeet', '회의록 삭제', 'lk del', `data-id="${id}"`)}</div>`}</div>`;
+    const info = `<div class="stack"><div><p class="lb">소속</p>${mSeg(x, 'lv', [...'abcd'].map(i => [i, esc(lv(i))]), x.lv || 'c')}</div>${mf(x, 't', '회의명')}<div class="two">${mf(x, 'd', '날짜', 'type="date"')}${mf(x, 's', '시간', 'type="time"')}</div>${mf(x, 'pl', '장소')}${(x.p || []).length ? `<div><p class="lb">담당</p>${picker('mp', x.p, p => `data-a="mp" data-id="${id}" data-p="${p}"`)}</div>` : ''}${draft.x === x ? '' : `<div class="end">${btn('delMeet', '회의록 삭제', 'lk del', `data-id="${id}"`)}</div>`}</div>`;
     return top(esc(x.t), esc([kd(x.d), hm(x.s), x.pl].filter(Boolean).join(' · ')), '', 'meets') + `<main class="narrow"><div class="mkr">${mSeg(x, 'mk', MK, x.mk || '')}${x.mk ? '' : '<span class="warn">구분 미정</span>'}</div>
     ${A.map((a, i) => `<section class="box ag"><div class="agt"><span>안건 ${i + 1}.</span><input data-m="${id}" data-n="${i}" data-k="t" value="${esc(a.t)}" placeholder="안건명" aria-label="안건 ${i + 1} 안건명"></div><textarea data-m="${id}" data-n="${i}" data-k="x" rows="4" placeholder="논의 내용과 결정 사항" aria-label="안건 ${i + 1} 내용">${esc(a.x)}</textarea>${A.length > 1 && !a.t && !a.x ? btn('agDel', '이 안건 삭제', 'lk dim', `data-id="${id}" data-n="${i}"`) : ''}</section>`).join('')}
     ${btn('agAdd', '+ 안건', 'dash', `data-id="${id}"`)}
@@ -302,8 +302,9 @@ function todoTab(p, tour) {
   const g = [['one', '1회', one1], ...REP.filter(r => r[0] !== 'any').map(([k, n]) => [k, n, T.filter(x => x.rep === k)]), ['ev', '행사 준비', ev], ['any', '수시', T.filter(x => x.rep === 'any')]].filter(x => x[2].length);
   return g.map(([k, n, l]) => fold('td' + k, k === 'any' ? '수시 업무' : n, l.length + '건', l.sort((a, b) => (due1(a) || '9').localeCompare(due1(b) || '9')).map(x => line(x, due1(x), x.rep && x.rep !== 'day' ? repT(x) : '')).join(''))).join('') + (g.length ? '<p class="hint">체크하면 완료됩니다. 결과까지 확인했으면 점검하기를 누릅니다. %는 눌러서 입력합니다.</p>' : box('', none('등록된 업무가 없습니다. 위의 단추로 등록해 주세요.')));
 }
+const tourL = id => tours().filter(tourOn).map(x => [x, evT(x.id).filter(y => at(y, id)), papers(x.id).filter(y => y.p === id)]).filter(y => y[1].length + y[2].length); // 이 과가 맡은 것이 있는 행사
 function tourTab(p) {
-  const L = tours().filter(tourOn).map(x => [x, evT(x.id).filter(y => at(y, p.id)), papers(x.id).filter(y => y.p === p.id)]);
+  const L = tourL(p.id);
   return L.length ? L.map(([x, a, b]) => card('tour/' + x.id, tag('행사', 'a') + ' ' + esc(x.t), [x.d && kd(x.d), stage(x).now].filter(Boolean).join(' · '), '', 'blue') + (a.length ? fold('ta', '담당 업무', a.length + '건', a.map(y => line(y, y.due || '')).join('')) : '') + (b.length ? fold('tb', '담당 서류', b.length + '개', b.map(y => `<div class="row"><span>${esc(y.t)}<small>${esc(y.w || '')}</small></span>${cyc('pap', y.id, y.s || 0)}</div>`).join('')) : '') + (a.length || b.length ? '' : box('', none('이 행사에서 담당한 업무가 없습니다')))).join('') : box('', none('준비 중인 행사가 없습니다'));
 }
 function attTab(p) {
