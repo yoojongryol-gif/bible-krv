@@ -3,11 +3,11 @@
 const won = s => { const t = String(s || '').replace(/[,\s]/g, ''), m = t.match(/(\d+(?:\.\d+)?)(억|만|천)?/); return m ? Math.round(+m[1] * ({ 억: 1e8, 만: 1e4, 천: 1e3 }[m[2]] || 1)) : 0; };
 const num = n => n.toLocaleString('ko-KR'), rows0 = (...l) => () => l.map(t => [t, '', '']);
 const formOf = (ev, k) => one('form', ev + '-' + k)?.v || {};
-const ready = x => { const T = evT(x.id), L = T.length ? T : (cfg('tpl')?.w || []).map(y => ({ ...y, p: y.p ? [y.p] : [] })), o = y => y.off ?? -999; return [...L].sort((a, b) => o(a) - o(b)).map(y => [y.off == null && y.due ? md(y.due) : offT(y.off) + (x.d && y.off != null ? ` (${md(add(x.d, y.off))})` : ''), y.t, (y.p || []).map(pn).join(', ')]); };
-const BASE = [['t', '행사명', 0, x => x.t], ['dt', '일시', 0, x => x.d ? x.d.slice(0, 4) + '년 ' + md(x.d) + ' ' + dw(x.d) + '요일' : ''], ['pl', '장소', 0, x => x.pl || '']];
+const ready = x => { const T = evT(x.id), L = T.length ? T : (cfg('tpl')?.w || []).map(y => ({ ...y, p: y.p ? [y.p] : [] })), o = y => y.off ?? -999; return [...L].sort((a, b) => o(a) - o(b)).map(y => [y.off == null && y.due ? md(y.due) : offT(y.off) + (x.d && y.off != null ? ` (${md(tDue(x, y.off))})` : ''), y.t, (y.p || []).map(pn).join(', ')]); };
+const BASE = [['t', '행사명', 0, x => x.t], ['dt', '일시', 0, x => x.d ? x.d.slice(0, 4) + '년 ' + md(x.d) + ' ' + dw(x.d) + '요일' + (x.e > x.d ? ` ~ ${md(x.e)} ${dw(x.e)}요일` : '') + (x.s ? ' ' + hms(x) : '') : ''], ['pl', '장소', 0, x => x.pl || '']];
 const FORM = {
   plan: { n: '기획안', s: [
-    { h: '개요', f: [...BASE, ['aim', '목적', 1], ['who', '참가 대상과 인원'], ['host', '주최·주관·후원'], ['fee', '참가비'], ['by', '작성 부서'], ['bd', '작성일']] },
+    { h: '개요', f: [...BASE, ['aim', '목적', 1], ['who', '참가 대상과 인원'], ['host', '주최·주관·후원', 0, x => x.h ? '주관: ' + pn(x.h) : ''], ['fee', '참가비'], ['by', '작성 부서'], ['bd', '작성일']] },
     { h: '진행 방식', f: [['how', '진행 방식 (경기가 있으면 팀 수, 경기 방식, 경기 시간, 순위 결정)', 1], ['rule', '참가 자격과 규정', 1]] },
     { h: '당일 시간표', k: 'tm', c: ['시간', '내용', '담당'], r: () => ['집결과 설치', '접수', '개회', '본 행사', '시상과 폐회', '철수와 정리'].map(t => ['', t, '']) },
     { h: '운영 인력', k: 'st', c: ['역할', '인원', '담당'], r: rows0('총괄', '진행·심판', '기록', '의료·안전', '접수·물품', '주차·정리', '촬영·사회'), sum: { 1: '명' } },
