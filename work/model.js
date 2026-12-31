@@ -29,6 +29,7 @@ const cfg = (id, or) => Store.get('cfg-all').i?.[id] ?? or, setCfg = (id, v) => 
 const lv = k => (cfg('lv') || {})[k] || { a: '상위', b: '중간', c: '우리' }[k];
 const byNo = (a, b) => (a.no ?? 999) - (b.no ?? 999) || a.n.localeCompare(b.n);
 const places = (k, hid) => all('place').filter(x => (!k || x.k === k) && (hid || !x.hide)).sort((a, b) => 'div spo clu'.indexOf(a.k) - 'div spo clu'.indexOf(b.k) || byNo(a, b));
+const nm = t => String(t || '').replace(/\s/g, '').toLowerCase();
 const pn = id => one('place', id)?.n || '없어진 곳';
 const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : (x.p || []).length ? x.p.map(pn).join(', ') : '공통';
 
@@ -144,7 +145,7 @@ const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
 const evHit = (x, d) => x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d);
 const evOn = d => { const l = all('evt').filter(x => evHit(x, d)), of = l.map(x => x.of).filter(Boolean); return l.filter(x => !of.includes(x.id)); }; // 되풀이 일정에 그날 기록을 남기면 기록만 보인다
 function onDay(d, work, pl) { // 달력 한 칸: 일정, 대회, 회의, 업무
-  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, ek: ekOf(x), t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).join(', '), hms(x), x.pl].filter(Boolean).join(' · ') }));
+  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, ek: ekOf(x), t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).filter(n => nm(n) !== nm(x.t)).join(', '), hms(x), x.pl].filter(Boolean).join(' · ') }));
   all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', p: [].concat(x.p || []), m: '대회' + (x.pl ? ' · ' + x.pl : '') }); });
   all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
   l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
