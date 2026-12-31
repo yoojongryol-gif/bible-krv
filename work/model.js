@@ -33,6 +33,7 @@ const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : (x.p || []).length ? x.p.map(
 
 /* ---------- 업무: 정기 업무는 마감마다 따로 상태를 적는다 ---------- */
 const logId = (x, due) => x.id + '_' + due;
+const repN = x => x.rep ? REP.find(r => r[0] === x.rep)?.[1] || '' : x.src ? '수시' : ''; // 목록에 보이는 주기. 수시 업무에서 생긴 일은 '수시'
 const st = (x, due) => x.rep ? one('log', logId(x, due)) || { s: 0 } : x;
 function occ(x, d) { // d 가 들어 있는 주, 달, 해의 마감일
   if (x.rep === 'day') return d;
