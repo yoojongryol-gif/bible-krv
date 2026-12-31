@@ -26,12 +26,12 @@ const back = (kind, x) => { const { id, doc, ...v } = x; Store.many([[doc, id, v
 const cfg = (id, or) => Store.get('cfg-all').i?.[id] ?? or, setCfg = (id, v) => Store.set('cfg-all', id, v);
 
 /* ---------- 이름 ---------- */
-const lv = k => (cfg('lv') || {})[k] || { a: '상위', b: '중간', c: '우리' }[k];
+const lv = k => (cfg('lv') || {})[k] || { a: '상위', b: '중간', c: '우리', d: '동아리' }[k];
 const byNo = (a, b) => (a.no ?? 999) - (b.no ?? 999) || a.n.localeCompare(b.n);
 const places = (k, hid) => all('place').filter(x => (!k || x.k === k) && (hid || !x.hide)).sort((a, b) => 'div spo clu'.indexOf(a.k) - 'div spo clu'.indexOf(b.k) || byNo(a, b));
 const nm = t => String(t || '').replace(/\s/g, '').toLowerCase();
 const pn = id => one('place', id)?.n || '없어진 곳';
-const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : x.np ? '담당 미정' : (x.p || []).length ? x.p.map(pn).join(', ') : '공통';
+const pns = x => x.lv && x.lv !== 'c' ? [lv(x.lv), ...(x.p || []).map(pn)].join(' · ') : x.np ? '담당 미정' : (x.p || []).length ? x.p.map(pn).join(', ') : '공통';
 
 /* ---------- 업무: 정기 업무는 마감마다 따로 상태를 적는다 ---------- */
 const logId = (x, due) => x.id + '_' + due;
@@ -81,7 +81,7 @@ function tiles(t = ymd()) {
   return { late, day: on.filter(i => i.due === t), week: on.filter(i => i.due <= sat(t)), mon: on.filter(i => i.due <= add(t, 30)) };
 }
 const at = (x, id) => (x.p || []).includes(id);
-const left = (id, P = pend()) => P.filter(i => id === '' ? !(i.x.p || []).length && (!i.x.lv || i.x.lv === 'c') : at(i.x, id));
+const left = (id, P = pend()) => P.filter(i => id === '' ? !i.x.np && !i.x.cl && !(i.x.p || []).length && (!i.x.lv || i.x.lv === 'c') : at(i.x, id));
 const checker = () => cfg('me')?.n || '본인'; // 점검한 사람의 기본값
 function setS(x, due, s) { // 상태를 바꾸면 완료일과 점검일이 남아 현황이 저절로 쌓인다
   const o = st(x, due); if (s === 2 && o.s !== 2 && x.pr && !o.dk) return false; // 서류가 필요한 업무는 서류를 확인해야 점검 완료가 된다
