@@ -12,9 +12,14 @@ function all(kind) { // 종류 하나의 기록 모두. 기록이 바뀔 때만 
   if (memoOf !== Store.all()) { memoOf = Store.all(); memo = {}; }
   return memo[kind] ??= Store.ids(kind + '-').flatMap(doc => Object.entries(Store.get(doc).i || {}).filter(([, v]) => v).map(([id, v]) => ({ id, doc, ...v })));
 }
-const ME = { id: 'me', k: 'me', n: '내 일' }, one = (kind, id) => kind === 'place' && id === 'me' ? ME : all(kind).find(x => x.id === id);
+const ME = { id: 'me', k: 'me', n: '내 일' }, draft = { x: null }; // draft: 아직 아무것도 적지 않은 새 회의록. 처음 적을 때 저장한다
+const one = (kind, id) => kind === 'place' && id === 'me' ? ME : all(kind).find(x => x.id === id) || (kind === 'meet' && draft.x?.id === id ? draft.x : undefined);
 const docOf = (kind, d) => kind + '-' + (kind === 'meet' ? (d || ymd()).slice(0, 7) : /^(task|log|att|evt|note)$/.test(kind) ? (d || ymd()).slice(0, 4) : 'all');
-function put(kind, id, v, d) { const x = one(kind, id); Store.set(x ? x.doc : docOf(kind, d), id, v); return id; }
+function put(kind, id, v, d) {
+  const x = one(kind, id);
+  if (x && x === draft.x) { const { id: i, doc, ...w } = x; draft.x = null; if (location.hash.startsWith('#meet/new')) history.replaceState(history.state, '', '#meet/' + i); v = { ...w, ...v }; }
+  Store.set(x ? x.doc : docOf(kind, d), id, v); return id;
+}
 const del = (kind, id) => { const x = one(kind, id); if (x) Store.set(x.doc, id, null); return x; };
 const back = (kind, x) => { const { id, doc, ...v } = x; Store.many([[doc, id, v]]); };
 const cfg = (id, or) => Store.get('cfg-all').i?.[id] ?? or, setCfg = (id, v) => Store.set('cfg-all', id, v);
@@ -113,7 +118,7 @@ const rateOf = (l, id) => { const m = l.filter(x => (x.m || []).includes(id)); r
 /* ---------- 분기 점검: 월간 업무를 석 달 치 모은다 ---------- */
 function quarter(n = 0, t = ymd()) {
   const r = span('q', n, t), k = r[0].slice(0, 4) + 'Q' + ((+r[0].slice(5, 7) - 1) / 3 + 1);
-  return { r, k, l: places().filter(p => p.k !== 'clu').map(p => {
+  return { r, k, l: [...places().filter(p => p.k !== 'clu'), ME].map(p => {
     let ok = 0, tot = 0; const miss = new Set();
     all('task').filter(x => x.rep === 'mon' && at(x, p.id)).forEach(x => { for (let i = 0, d = occ(x, r[0]); i < 3; i++, d = step(x, d, 1)) if (d >= from(x)) { tot++; st(x, d).s ? ok++ : miss.add(x.t); } });
     const A = p.k === 'spo' ? sess(p.id, KINDS()[0]?.id, r) : [];
