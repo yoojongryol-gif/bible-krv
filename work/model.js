@@ -12,7 +12,7 @@ function all(kind) { // 종류 하나의 기록 모두. 기록이 바뀔 때만 
   if (memoOf !== Store.all()) { memoOf = Store.all(); memo = {}; }
   return memo[kind] ??= Store.ids(kind + '-').flatMap(doc => Object.entries(Store.get(doc).i || {}).filter(([, v]) => v).map(([id, v]) => ({ id, doc, ...v })));
 }
-const one = (kind, id) => all(kind).find(x => x.id === id);
+const ME = { id: 'me', k: 'me', n: '내 일' }, one = (kind, id) => kind === 'place' && id === 'me' ? ME : all(kind).find(x => x.id === id);
 const docOf = (kind, d) => kind + '-' + (kind === 'meet' ? (d || ymd()).slice(0, 7) : /^(task|log|att|evt|note)$/.test(kind) ? (d || ymd()).slice(0, 4) : 'all');
 function put(kind, id, v, d) { const x = one(kind, id); Store.set(x ? x.doc : docOf(kind, d), id, v); return id; }
 const del = (kind, id) => { const x = one(kind, id); if (x) Store.set(x.doc, id, null); return x; };
