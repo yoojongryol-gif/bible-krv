@@ -39,10 +39,10 @@ const lvSeg = () => `<div class="seg">${['a', 'b', 'c'].map(k => `<button type="
 /* ---------- 화면 ---------- */
 const SC = {
   home() {
-    const t = ymd(), T = tiles(t), k = v('tile', 'day'), L = T[k], NM = { late: '늦은 일', day: '오늘 할 일', week: '이번 주 할 일', mon: '한 달 안에 할 일' };
+    const t = ymd(), hm = UI.hm || t.slice(0, 7), T = tiles(t), k = v('tile', 'day'), L = T[k], NM = { late: '늦은 일', day: '오늘 할 일', week: '이번 주 할 일', mon: '한 달 안에 할 일' };
     const P = pend(t), tr = tours().find(x => tourOn(x) && x.d >= t) || tours().filter(tourOn).at(-1), K = KINDS()[0], A = K && rate(sess('', K.id, span('m', 0)));
     const PC = pcList(), N = all('ntc').filter(ntOpen), C = coming(20, t, 31), pl = places().filter(p => p.k !== 'clu');
-    return top('홈', `${t.slice(0, 4)}년 ${md(t)} ${dw(t)}요일`, plus('add', '업무')) + `<main class="cols board"><div>${devCard()}${box(`${+t.slice(5, 7)}월`, `<div class="month mini7">${month(t.slice(0, 7), 'hday')}</div>`, go('cal', '크게 보기', 'lk'), 'calb')}
+    return top('홈', `${t.slice(0, 4)}년 ${md(t)} ${dw(t)}요일`, plus('add', '업무')) + `<main class="cols board"><div>${devCard()}${box(`<span class="hm">${btn('hmon', '‹', '', 'data-n="-1" aria-label="이전 달"')}<b>${hm.slice(0, 4) !== t.slice(0, 4) ? hm.slice(0, 4) + '년 ' : ''}${+hm.slice(5)}월</b>${btn('hmon', '›', '', 'data-n="1" aria-label="다음 달"')}</span>`, `<div class="month mini7">${month(hm, 'hday')}</div>`, go('cal', '크게 보기', 'lk'), 'calb')}
     <div class="tiles">${[['late', '늦음'], ['day', '오늘'], ['week', '이번 주'], ['mon', '한 달']].map(([id, n]) => `<button type="button" data-a="seg" data-k="tile" data-v="${id}" aria-pressed="${k === id}" class="${id === 'late' && T.late.length ? 'warn' : ''}"><b>${T[id].length}</b>${n}</button>`).join('')}</div>
     ${box(NM[k], '<div class="todo">' + list(L.slice(0, V.more ? 999 : 8), row, { late: '늦은 일이 없습니다', day: '오늘 할 일이 없습니다' }[k]) + '</div>' + (L.length > 8 ? btn('more', V.more ? '접기' : `나머지 ${L.length - 8}건 보기`, 'lk') : ''))}${PC.length ? box('진행률', PC.map(i => pcRow(i.x, i.due)).join('')) : ''}</div>
     <div>${box('다가오는 일정', C.length ? (V.evx ? C : C.slice(0, 5)).map(x => evRow(x, 1)).join('') + (C.length > 5 ? btn('seg', V.evx ? '접기' : `나머지 ${C.length - 5}건 보기`, 'lk', `data-k="evx" data-v="${V.evx ? '' : 1}"`) : '') : `<div class="row none">한 달 안에 없습니다${btn('newEv', '일정 추가', 'lk')}</div>`, C.length ? btn('newEv', '+ 일정', 'lk') : '', 'evs')}
@@ -275,6 +275,7 @@ const A = {
   delTask: d => { const x = del('task', d.id); goBack(); toast('업무를 지웠습니다', () => back('task', x)); }, stuck: d => put('task', d.id, { stuck: one('task', d.id).stuck ? '' : '막힘' }),
   note: d => { if (!val('note')) return toast('점검한 내용을 적어 주세요'); put('note', uid(), { k: d.id, d: ymd(), at: Date.now(), x: val('note') }); F().note = ''; draw(); }, delNote: d => { const x = del('note', d.id); toast('기록을 지웠습니다', () => back('note', x)); },
   sp: d => { UI.sp += +d.n; draw(); }, qn: d => { UI.qn = Math.min(0, UI.qn + +d.n); draw(); }, qc: d => { const k = d.id + '_' + d.d; put('qc', k, { s: ((one('qc', k)?.s || 0) + 1) % 3, d: ymd() }); },
+  hmon: d => { const f = toD((UI.hm || ymd().slice(0, 7)) + '-01'); UI.hm = UI.cal = ymd(new Date(f.getFullYear(), f.getMonth() + +d.n, 1)).slice(0, 7); draw(); },
   hday: d => { UI.day = d.d; UI.cal = d.d.slice(0, 7); nav('cal'); }, day: d => { UI.day = d.d; UI.cal = d.d.slice(0, 7); if (UI.evf && !F().eid) F().ed = d.d; draw(); }, mon: d => { if (d.n === '0') { UI.cal = ymd().slice(0, 7); UI.day = ymd(); } else { const f = toD(UI.cal + '-01'); UI.cal = ymd(new Date(f.getFullYear(), f.getMonth() + +d.n, 1)).slice(0, 7); } draw(); }, cw: (d, e) => { V.cw = e.checked ? '1' : '0'; keep(); draw(); },
   cp: (d, e) => { UI.cp = e.value; draw(); },
   newEv: d => { const p = d.id || UI.r === 'cal' && UI.cp, f = { ed: UI.day, lv: 'c', evp: p ? [p] : [] }; UI.evf = f; if (UI.r === 'cal') { UI.f = f; draw(); $('[data-b=et]')?.focus(); } else nav('cal'); }, evNo: () => { UI.evf = null; draw(); },
@@ -369,6 +370,7 @@ function fill() { // 화면을 열 때 양식의 처음 값
 }
 function route() {
   flushM(); const h = decodeURI(location.hash.slice(1)); if (h.startsWith('s=')) return seedLink(h.slice(2)); const m = $('main'); if (UI.key != null && m) UI.top[UI.key] = m.scrollTop;
+  if (!/^(home|cal|)$/.test(h)) UI.hm = '';
   const [r, ...arg] = h.split('/'), n = history.state?.n; if (n == null) { UI.depth = UI.swap ? UI.depth ?? 0 : (UI.depth ?? -1) + 1; history.replaceState({ n: UI.depth }, ''); } else UI.depth = n; const isBack = n != null; UI.swap = false;
   if (r === 'meet' && arg[0] === 'new') { const p = arg[1] && one('place', arg[1]), last = all('meet').filter(x => p ? at(x, p.id) : !(x.p || []).length).sort((a, b) => b.d.localeCompare(a.d))[0], d = new Date(), id = put('meet', uid(), { t: (p ? p.n : lv('c')) + ' 회의', d: ymd(), s: p2(d.getHours()) + ':' + p2(d.getMinutes()), pl: last?.pl || '', p: p ? [p.id] : [], who: (last?.who || []).map(w => ({ n: w.n, on: 0 })), ag: [{ t: '', x: '' }] }); return swap('#meet/' + id); }
   UI.r = SC[r] && r !== 'first' && (r !== 'seed' || UI.seed) ? r : 'home'; UI.arg = arg; UI.key = h || 'home'; if (UI.r !== 'place') UI.sp = 0; if (UI.r === 'all' && !isBack) UI.q = ''; if (UI.r !== 'import') UI.imp = null;
@@ -391,6 +393,13 @@ addEventListener('hashchange', route); addEventListener('pagehide', flushM);
 let seen = Date.now(); // 앱을 고친 뒤 다시 열면 새 화면으로 바꾼다
 async function fresh() { if (Date.now() - seen < 600000) return; seen = Date.now(); try { const m = (await (await fetch('index.html', { cache: 'no-cache' })).text()).match(/WORK = \{ v: (\d+)/); if (m && +m[1] > WORK.v && !typing() && !['add', 'pull'].includes(UI.r)) location.reload(); } catch (e) {} }
 let today = ymd(); document.addEventListener('visibilitychange', () => { if (document.hidden) return flushM(); fresh(); if (today !== ymd()) { today = ymd(); UI.day = today; UI.cal = today.slice(0, 7); if (!typing()) draw(); } });
+// 달력을 옆으로 밀면 달이 넘어간다. 화면 왼쪽 끝에서 시작한 것은 아이폰의 뒤로 가기에 맡긴다
+let sw = null, swAt = 0; const slide = (e, x, ms) => { e.style.transition = ms ? `transform ${ms}ms ease-out` : 'none'; e.style.transform = x ? `translateX(${x}px)` : ''; };
+document.addEventListener('touchstart', e => { const m = e.target.closest?.('.month'), t = e.touches[0]; sw = m && e.touches.length === 1 && t.clientX > 24 ? { m, x: t.clientX, y: t.clientY, dx: 0, on: null } : null; }, { passive: true });
+document.addEventListener('touchmove', e => { if (!sw) return; const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; if (sw.on === null && Math.hypot(dx, dy) > 10) sw.on = Math.abs(dx) > Math.abs(dy) * 1.2; if (sw.on === false) { sw = null; return; } if (sw.on) { sw.dx = dx; slide(sw.m, dx); } }, { passive: true });
+const swEnd = ok => { const s = sw; sw = null; if (!s?.on) return; swAt = Date.now(); if (!ok || Math.abs(s.dx) < 50) return slide(s.m, 0, 150); const n = s.dx < 0 ? 1 : -1; A[UI.r === 'cal' ? 'mon' : 'hmon']({ n: String(n) }); const m = $('.month'); if (m && !matchMedia('(prefers-reduced-motion:reduce)').matches) { slide(m, n * m.offsetWidth); m.offsetWidth; slide(m, 0, 200); } };
+document.addEventListener('touchend', () => swEnd(true)); document.addEventListener('touchcancel', () => swEnd(false));
+document.addEventListener('click', e => { if (Date.now() - swAt < 400 && e.target.closest?.('.month')) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 // 처음 설정으로 넣은 기록을 한 번만 고친다. 고친 시각을 2로 적어, 어느 기기에서든 사용자가 바꾼 것이 언제나 이긴다
 const FIX = {
   ord1: () => { const a = one('place', 's1'), b = one('place', 's2'); return a && b && (a.no === 7 && b.no === 8 ? [[b, { no: 7 }], [a, { no: 8 }]] : []); }, // 앞의 두 종목 차례
