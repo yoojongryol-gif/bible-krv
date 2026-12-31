@@ -92,3 +92,5 @@ input[type=range]{-webkit-appearance:auto;appearance:auto;height:44px;min-height
 .month,.month button{touch-action:pan-y}#app main{overflow-x:clip}
 .hm{display:inline-flex;align-items:center;margin-left:-14px}.hm button{width:44px;height:44px;font-size:20px;color:var(--ac)}.hm b{min-width:38px;text-align:center;font-weight:600}
 .calb{overflow:hidden}.box>h2>.hm{font-size:16px;color:var(--ink)}
+
+.edl{padding:12px 0 14px;border-top:1px solid var(--line);color:var(--ac);font-size:15px;font-weight:600}

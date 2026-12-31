@@ -73,12 +73,13 @@ const SC = {
     return top('모아 보기', '', '', 'org') + `<main><input id="q" type="search" placeholder="제목으로 찾기" aria-label="찾기" value="${esc(UI.q)}">${seg('at', [['task', '업무'], ['meet', '회의록'], ['ntc', '공문']], k)}<div id="found">${found(k)}</div></main>`;
   },
   task(id, due) {
-    const x = one('task', id); if (!x) return gone(); due = x.rep ? due || due1(x) : x.due || ''; const s = st(x, due), N = all('note').filter(n => n.k === id).sort((a, b) => b.at - a.at);
+    const x = one('task', id); if (!x) return gone(); due = x.rep ? due && (one('log', logId(x, due)) || (due >= from(x) && due === occ(x, due))) ? due : due1(x) : x.due || ''; // 날짜를 고친 뒤에는 새 마감을 보인다
+    const s = st(x, due), N = all('note').filter(n => n.k === id).sort((a, b) => b.at - a.at);
     const src = [x.nt && one('ntc', x.nt) && link('notice/' + x.nt, esc(one('ntc', x.nt).t), '공문'), x.ev && one('tour', x.ev) && link('tour/' + x.ev, esc(one('tour', x.ev).t), '대회'), x.mt && one('meet', x.mt) && link('meet/' + x.mt, esc(one('meet', x.mt).t), '회의록')].filter(Boolean).join('');
-    const kv = [['마감', x.rep === 'any' ? '' : due ? kd(due) : '날짜 없음'], ['되풀이', repT(x)], ['담당', x.who], ['한 날', s.d1 && kd(s.d1)], ['점검한 날', s.d2 && kd(s.d2)], ['막힘', x.stuck]].filter(y => y[1]);
+    const kv = [['마감', x.rep === 'any' ? '' : due ? kd(due) : '날짜 없음'], ['되풀이', repT(x)], ['시작', x.rep && from(x) > ymd() && kd(from(x)) + '부터'], ['담당', x.who], ['한 날', s.d1 && kd(s.d1)], ['점검한 날', s.d2 && kd(s.d2)], ['막힘', x.stuck]].filter(y => y[1]);
     const hist = x.rep ? all('log').filter(l => l.k === id && l.s).sort((a, b) => b.due.localeCompare(a.due)).slice(0, 6) : [];
     return top(esc(x.t), esc(pns(x)), go('add/edit/' + id, '고치기', 'add ghost'), 'org') + `<main>${x.rep === 'any' ? box('', `<div class="row"><span>있을 때만 하는 일<small>누르면 이번 할 일로 들어갑니다</small></span>${anyB(x)}</div>`) : isP(x) ? pcBox(x, due) : `<div class="seg">${S3.map((n, i) => `<button type="button" data-a="setS" data-id="${id}" data-d="${due}" data-v="${i}" aria-pressed="${(s.s || 0) === i}">${n}</button>`).join('')}</div>`}
-    ${box('', kv.map(([a, b]) => `<p class="kv"><span>${a}</span>${esc(b)}</p>`).join('') + (x.memo ? `<p class="memo">${esc(x.memo)}</p>` : ''))}${src ? box('근거', src) : ''}
+    ${go('add/edit/' + id, kv.map(([a, b]) => `<p class="kv"><span>${a}</span>${esc(b)}</p>`).join('') + (x.memo ? `<p class="memo">${esc(x.memo)}</p>` : '') + '<p class="edl">이름, 날짜, 담당 고치기</p>', 'box')}${src ? box('근거', src) : ''}
     ${box('점검 기록', `<div class="mini"><input data-b="note" value="${esc(UI.f.note || '')}" placeholder="예: 두 곳에서 받음" aria-label="점검 기록">${btn('note', '남기기', 'b1', `data-id="${id}"`)}</div>${N.map(n => `<div class="row"><span>${esc(n.x)}<small>${kd(n.d)}</small></span>${btn('delNote', '지우기', 'lk dim', `data-id="${n.id}"`)}</div>`).join('')}`, N.length || '')}
     ${hist.length ? box('지난 마감', hist.map(l => `<p class="kv"><span>${md(l.due)}</span>${S3[l.s]}</p>`).join('')) : ''}
     <div class="two">${btn('stuck', x.stuck ? '막힘 풀기' : '막힘으로 표시', 'b2', `data-id="${id}"`)}${btn('delTask', '업무 지우기', 'b2 dim', `data-id="${id}"`)}</div></main>`;
@@ -88,6 +89,7 @@ const SC = {
     return top(ed ? '업무 고치기' : '업무 넣기', '', '', 'home') + `<main class="narrow">${box('무슨 일인가요', `<input data-b="t" value="${esc(F.t || '')}" placeholder="예: 장소 예약" aria-label="업무 제목">`)}${box('맡는 곳', placeChips('p'), '여러 곳 가능')}
     ${box('되풀이', chips('rep', [['', '한 번만'], ...REP], x => rep === x))}
     ${rep === 'day' || rep === 'any' ? '' : box(rep ? '언제' : '언제까지', rep === 'week' ? chips('wd', [...DOW].map((d, i) => [i, d]), i => +(F.wd ?? 5) === i) : rep ? `<div class="two">${rep === 'year' ? inp('mon', '몇 월', 'type="number" inputmode="numeric" min="1" max="12"', 12) : ''}${inp('dom', '며칠 (말일은 31)', 'type="number" inputmode="numeric" min="1" max="31"', 31)}</div>` : `<div class="chips">${dd.map(x => `<button type="button" data-a="due" data-v="${x[2]}" aria-pressed="${!custom && (F.due || '') === x[2]}">${x[1]}</button>`).join('')}<button type="button" data-a="pickd" aria-pressed="${!!custom}">날짜 고르기</button></div>${custom ? inp('due', '날짜', 'type="date"') : ''}`)}
+    ${rep && rep !== 'any' ? box('언제부터', `<input data-b="from" type="date" value="${esc(F.from || ymd())}" aria-label="시작하는 날">`) : ''}
     ${rep === 'day' || rep === 'any' ? '' : box('점검 방법', chips('pct', [['0', '했는지'], ['1', '%로 (쌓아 가는 일)']], id => id === (F.pct ?? (rep === 'year' ? '1' : '0'))))}
     ${box('담당자', `<input data-b="who" value="${esc(F.who || '')}" placeholder="비워 두면 나중에 정함" aria-label="담당자">`)}${fold('addmore', '더 적기', '', `<div class="stack">${lvSeg()}${area('memo', '메모')}</div>`, false)}${btn('saveTask', ed ? '저장' : '넣기', 'b1 full', `data-id="${ed ? id : ''}"`)}</main>`;
   },
@@ -271,7 +273,7 @@ const A = {
   due: d => { F().due = d.v; F().pickd = false; draw(); }, pickd: () => { F().pickd = true; F().due ||= ymd(); draw(); $('[data-b=due]')?.focus(); },
   saveTask: d => { const f = F(), t = val('t'); if (!t) return toast('무슨 일인지 적어 주세요'); const rep = f.rep || '', clamp = (n, a, b, or) => Math.min(b, Math.max(a, parseInt(n, 10) || or));
     const o = { t, p: f.p || [], lv: f.lv || 'c', rep, due: rep ? '' : f.due || '', who: val('who'), memo: val('memo'), ...(rep === 'week' ? { wd: +(f.wd ?? 5) } : {}), ...(rep === 'mon' || rep === 'year' ? { dom: clamp(f.dom, 1, 31, 31) } : {}), ...(rep === 'year' ? { mon: clamp(f.mon, 1, 12, 12) } : {}), ...(f.pct != null ? { pct: +f.pct } : {}) };
-    const was = d.id && one('task', d.id); if (!was) o.s = 0; if (!was || (rep && !was.rep)) o.from = ymd(); put('task', d.id || uid(), o); toast(d.id ? '저장했습니다' : '넣었습니다'); goBack(); },
+    const was = d.id && one('task', d.id); if (!was) o.s = 0; if (rep && f.from) o.from = f.from; else if (!was || (rep && !was.rep)) o.from = ymd(); put('task', d.id || uid(), o); toast(d.id ? '저장했습니다' : '넣었습니다'); goBack(); },
   delTask: d => { const x = del('task', d.id); goBack(); toast('업무를 지웠습니다', () => back('task', x)); }, stuck: d => put('task', d.id, { stuck: one('task', d.id).stuck ? '' : '막힘' }),
   note: d => { if (!val('note')) return toast('점검한 내용을 적어 주세요'); put('note', uid(), { k: d.id, d: ymd(), at: Date.now(), x: val('note') }); F().note = ''; draw(); }, delNote: d => { const x = del('note', d.id); toast('기록을 지웠습니다', () => back('note', x)); },
   sp: d => { UI.sp += +d.n; draw(); }, qn: d => { UI.qn = Math.min(0, UI.qn + +d.n); draw(); }, qc: d => { const k = d.id + '_' + d.d; put('qc', k, { s: ((one('qc', k)?.s || 0) + 1) % 3, d: ymd() }); },
@@ -363,7 +365,7 @@ const solo = f => f.classList.toggle('solo', f.querySelectorAll(':scope>.box').l
 const fit = e => { e.style.height = 'auto'; e.style.height = Math.max(96, e.scrollHeight + 2) + 'px'; };
 function fill() { // 화면을 열 때 양식의 처음 값
   const [a, b] = UI.arg; UI.f = {}; UI.pick = ''; UI.edp = UI.edm = UI.newk = false; UI.edpl = '';
-  if (UI.r === 'add') { const x = a === 'edit' && one('task', b); UI.f = x ? { t: x.t, p: x.p || [], rep: x.rep || '', wd: x.wd, dom: x.dom, mon: x.mon, due: x.due || '', who: x.who || '', memo: x.memo || '', lv: x.lv || 'c', pct: x.pct == null ? undefined : String(x.pct) } : { p: a && one('place', a) ? [a] : [], due: ymd(), lv: 'c' }; }
+  if (UI.r === 'add') { const x = a === 'edit' && one('task', b); UI.f = x ? { t: x.t, p: x.p || [], rep: x.rep || '', wd: x.wd, dom: x.dom, mon: x.mon, due: x.due || '', who: x.who || '', memo: x.memo || '', lv: x.lv || 'c', pct: x.pct == null ? undefined : String(x.pct), from: x.rep ? x.from : undefined } : { p: a && one('place', a) ? [a] : [], due: ymd(), lv: 'c' }; }
   if (UI.r === 'tour' && a === 'edit') { const x = one('tour', b); if (x) UI.f = { t: x.t, d: x.d, pl: x.pl, pd: x.pd, lv: x.lv || 'c', sp: x.p }; }
   if (UI.r === 'notice') { const x = a === 'edit' && one('ntc', b); UI.f = x ? { t: x.t, lv: x.lv, d: x.d, db: x.db, due: x.due } : a === 'new' ? { lv: b || 'a', [b === 'b' ? 'db' : 'd']: ymd() } : {}; }
   if (UI.r === 'cal') { if (UI.evf) UI.f = UI.evf; } else UI.evf = UI.evf && UI.r === 'cal' ? UI.evf : null;
@@ -405,9 +407,10 @@ const FIX = {
   ord1: () => { const a = one('place', 's1'), b = one('place', 's2'); return a && b && (a.no === 7 && b.no === 8 ? [[b, { no: 7 }], [a, { no: 8 }]] : []); }, // 앞의 두 종목 차례
   any1: () => { const l = ['t4', 't5'].map(k => one('task', k)).filter(Boolean); return l.length && l.filter(x => x.rep === 'week').map(x => [x, { rep: 'any' }]); }, // 주마다 하던 두 일을 있을 때만
   ann1: () => { const a = one('task', 't6'), b = one('task', 't9'); return a && b && (a.rep === 'day' && b.rep === 'year' ? [[a, { t: b.t.split(' ')[0] + ' 자료 수집', rep: 'mon', dom: 31 }]] : []); }, // 날마다 모으던 자료를 달마다
-  yr1: () => { const x = one('task', 't9'), f = x && from(x); return x && (x.rep === 'year' && f.slice(5) >= '12-01' && !st(x, occ(x, f)).s ? [[x, { from: +f.slice(0, 4) + 1 + '-01-01' }]] : []); } // 연말에 시작했으면 이듬해 것부터
+  yr1: () => { const x = one('task', 't9'), f = x && from(x); return x && (x.rep === 'year' && f.slice(5) >= '12-01' && !st(x, occ(x, f)).s ? [[x, { from: +f.slice(0, 4) + 1 + '-01-01' }]] : []); }, // 연말에 시작했으면 이듬해 것부터
+  col1: () => { const x = one('task', 't6'), n = one('task', 't9'); return x && n && (x.rep === 'mon' && from(x) < from(n) && from(x).slice(5) >= '12-01' ? [[x, { from: from(n) }]] : []); } // 달마다 모으는 자료도 이듬해부터
 };
-function fix() { for (const k in FIX) { const l = !cfg(k) && FIX[k](); if (l) Store.many([['cfg-all', k, { d: ymd() }], ...l.map(([{ id, doc, ...x }, v]) => [doc, id, { ...x, ...v }])], 2); } } // 2: 처음 설정(1)보다는 나중이고, 사용자가 고친 것보다는 먼저
+function fix() { for (const k in FIX) { const l = !cfg(k) && FIX[k](); if (l) { Store.many(l.map(([{ id, doc, ...x }, v]) => [doc, id, { ...x, ...v }]), k === 'col1' ? 'next' : 2); Store.many([['cfg-all', k, { d: ymd() }]], 2); } } } // 2: 처음 설정(1)보다는 나중이고, 사용자가 고친 것보다는 먼저
 Store.start(why => { if (!UI.r) return; if (why) fix(); if (!acting && typing()) { wait = true; return; } draw(); });
 if (!Sync.state().on && !named() && JSON.stringify(cfg('att')?.l) === JSON.stringify(KINDS0)) Store.weak('cfg-all', 'att'); // 빈 화면으로 시작한 기기의 기본값이 다른 기기의 기록을 덮지 않게
 UI.arg = []; fix(); route(); Sync.start();

@@ -45,10 +45,10 @@ const Store = (() => {
       ts = { ...ts, [id]: { ...ts[id], [k]: Math.max(Date.now(), (ts[id]?.[k] || 0) + 1) } };
       save(); Sync.edit(); onChange();
     },
-    // 여러 기록을 한 번에: [[문서, id, 내용], ...]. stamp 를 1 로 주면 이미 있는 기록은 건드리지 않고 없는 것만 채운다
+    // 여러 기록을 한 번에: [[문서, id, 내용], ...]. stamp 가 'next' 면 있던 시각 바로 다음으로 적는다. 1 로 주면 이미 있는 기록은 건드리지 않고 없는 것만 채운다
     many(l, stamp) {
       pull(); let n = 0; const now = Date.now();
-      for (const [id, k, v] of l) if (mix(id, [[k, stamp || Math.max(now, (ts[id]?.[k] || 0) + 1), v]])) n++;
+      for (const [id, k, v] of l) if (mix(id, [[k, stamp === 'next' ? (ts[id]?.[k] || 0) + 1 : stamp || Math.max(now, (ts[id]?.[k] || 0) + 1), v]])) n++;
       if (n) { save(); Sync.edit(); } onChange(); return n;
     },
     weak(id, k) { pull(); if (docs[id]?.i?.[k] && ts[id]?.[k] > 1) { ts = { ...ts, [id]: { ...ts[id], [k]: 1 } }; save(); } },

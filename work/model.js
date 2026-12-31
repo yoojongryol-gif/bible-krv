@@ -45,7 +45,7 @@ function lateOf(x, t = ymd()) { // 놓친 마감 가운데 가장 최근 것
   let d = occ(x, t); if (d >= t) d = step(x, d, -1); return d >= from(x) && !st(x, d).s ? d : '';
 }
 function due1(x, t = ymd()) { // 화면의 단추가 다루는 마감: 놓친 것, 이번 것, 다음 것 차례
-  if (!x.rep) return x.due || ''; if (x.rep === 'any') return ''; const l = lateOf(x, t); if (l) return l; const d = occ(x, t); return d >= from(x) ? d : step(x, d, 1);
+  if (!x.rep) return x.due || ''; if (x.rep === 'any') return ''; const l = lateOf(x, t); if (l) return l; let d = occ(x, t); while (d < from(x)) d = step(x, d, 1); return d;
 }
 function pend(t = ymd()) { // 아직 안 한 일 모두. 되풀이 업무는 놓친 것과 다음 것만
   const out = [];
