@@ -100,3 +100,5 @@ input[type=range]{-webkit-appearance:auto;appearance:auto;height:44px;min-height
 .box>h2+.seg{margin:0 0 16px}.box>.chips+.hint{margin:0;padding:0 0 14px}
 
 .box>h2 .lk{white-space:nowrap}
+
+#sum,#dup{font-size:14px;line-height:20px;padding:0 0 14px;margin:0}#sum{color:var(--ac);font-weight:500}.box>.chips+#sum{margin-top:-2px}#dup{color:var(--warn,#a33a00);font-weight:500}#dup:empty{display:none}.box>.seg+.hint{margin:-6px 0 0;padding:0 0 14px}.hl{background:var(--acl);border-radius:10px}
