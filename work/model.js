@@ -118,7 +118,7 @@ function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
   all('att').forEach(x => { if (x.p === id && inR(x.d)) out.push([x.d, kindN(x.k), came(x).length + '명 참석', 'place/' + id, 'a', null, x.k]); });
   all('tour').forEach(x => { if ([].concat(x.p || [], x.h || []).includes(id) && inR(x.d) && x.d <= ymd()) out.push([x.d, x.t, x.pl || '', 'tour/' + x.id, 'c']); });
   all('evt').forEach(x => { // 지난 일정과 기록. 되풀이 일정은 기록이나 출석을 남긴 날만 한 것으로 본다
-    if (!at(x, id) || (x.rep && x.rep !== '없음') || !inR(x.d) || x.d > ymd()) return;
+    if (!(at(x, id) || runs(x, id)) || (x.rep && x.rep !== '없음') || !inR(x.d) || x.d > ymd()) return;
     const k = attK(x), i = k ? out.findIndex(o => o[4] === 'a' && o[0] === x.d && o[1] === k.n) : -1, n = i < 0 ? '' : out.splice(i, 1)[0][2];
     out.push([x.d, evL(x), [n, ...evM(x), (x.memo || '').split('\n')[0]].filter(Boolean).join(' · '), 'cal', 'e', x]); });
   return out.sort((p, q) => q[0].localeCompare(p[0]));
@@ -146,13 +146,15 @@ function quarter(n = 0, t = ymd()) {
 /* ---------- 일정 ---------- */
 const isSp = p => !!(p || []).length && p.every(id => /^(spo|clu)$/.test(one('place', id)?.k)); // 종목이나 동아리만 고른 일인지. 이때는 기록 양식을 쓴다
 const EK = ['훈련', '대회', '친선경기', '그 외']; // 종목 활동의 종류
+const MO = '모임', isClu = p => !!(p || []).length && p.every(id => one('place', id)?.k === 'clu'); // 동아리는 정해진 모임이라 종류를 고르지 않는다
+const runs = (x, id) => (x.p || []).some(i => one('place', i)?.op === id); // 이 과가 운영을 맡은 동아리의 일정인지
 const ekOf = x => !isSp(x.p) ? '' : x.ek || (EK.includes(x.t) ? x.t : '그 외');
 const isAct = a => a[4] === 'e' || a[4] === 'c' || (a[4] === 'a' && EK.includes(a[1])), actK = a => a[4] === 'e' ? ekOf(a[5]) || '그 외' : a[4] === 'c' ? '대회' : a[1]; // 활동 내역 한 줄이 어떤 활동인지
 // 종목 활동의 이름: 종목, 종류, 시작 시간, 꼬리표(tg: 어느 대회인지, 상대가 누구인지). 직접 적은 제목이 있는 예전 기록은 그 제목을 그대로 쓴다
 const ekStd = x => { const k = ekOf(x); return !!k && k !== '그 외' && (!x.t || nm(x.t) === nm(k)); };
 const evL = x => {
   const P = x.p || [], k = ekOf(x), p = P.length === 1 && P[0] !== 'me' ? nm(pn(P[0])) : '';
-  const b = ekStd(x) ? P.map(pn).join(', ') + ' ' + k : !p ? x.t : nm(x.t) === p ? x.t + (k && k !== '그 외' ? ' ' + k : '') : nm(x.t).includes(p) ? x.t : pn(P[0]) + ' ' + x.t;
+  const b = ekStd(x) ? P.map(pn).join(', ') + (k === MO ? '' : ' ' + k) : !p ? x.t : nm(x.t) === p ? x.t + (k && k !== '그 외' ? ' ' + k : '') : nm(x.t).includes(p) ? x.t : pn(P[0]) + ' ' + x.t;
   return b + (k && x.s ? ' ' + hm(x.s) : '') + (x.tg ? ' · ' + x.tg : '');
 };
 const evM = x => [ekOf(x) ? x.s2 && hms(x) : hms(x), x.pl]; // 이름에 없는 것만 작은 글로
@@ -166,7 +168,7 @@ function onDay(d, work, pl) { // 달력 한 칸: 일정, 행사, 회의, 업무
   all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
   l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
   if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', p: x.p || [], done: !!st(x, d).s, m: [pns(x), hm(x.tm), x.pl].filter(Boolean).join(' · ') }); });
-  return pl ? l.filter(x => x.p.includes(pl)) : l;
+  return pl ? l.filter(x => x.p.includes(pl) || (x.k === 'evt' && runs(x, pl))) : l;
 }
 function coming(n = 5, t = ymd(), w = 60, pl = '') { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, false, pl).forEach(x => { if ((x.r !== '매일' && x.k !== 'tour') || !l.some(y => y.id === x.id)) l.push({ ...x, d }); }); return l.slice(0, n); }
 
