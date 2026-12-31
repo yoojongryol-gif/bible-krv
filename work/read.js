@@ -14,7 +14,7 @@ function readMeet(text, base) {
     else if (pl && (w = t.match(new RegExp(pl[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(이|가|은|는|에서|\\s*[:：])\\s*')))) t = t.replace(w[0], ' ');
     const will = /기로\s*(함|했|하였|결정)/.test(s), isTask = mode === 'task' || who || (done.test(s) && !(e && e.s)) || (by && !(e && e.s)) || (will && !e);
     if (e && mode !== 'task' && !(isTask && (by || !e.s))) return void out.push({ k: '일정', t: soft(e.title).replace(/(?:은|는)$/, '') || e.title, d: e.d, s: e.s, e: e.e, pl: e.place, rep: e.rep, p: pl ? [pl[0]] : [] });
-    if (!isTask) return; if (e) { const r = readDay(t); if (r) t = r.title; }
+    if (!isTask) return; if (e) { const r = readDay(t), z = r && r.place ? t.indexOf(r.place) : -1; if (r) t = z > 0 && done.test(s) ? r.title + ' ' + (/장소\s*$/.test(t.slice(0, z)) ? '장소 ' : '') + r.place : r.title; } // '장소 예약'처럼 할 일인데 장소로 읽힌 말은 제목에 되돌린다
     t = soft(t.replace(/\s*(까지|마감)(?![가-힣])/g, ' ').replace(/\s+/g, ' ')) || s;
     if (pl && pl[2] === 'div' && t.startsWith(pl[1] + ' ') && t.length > pl[1].length + 3) t = t.slice(pl[1].length + 1); // 맡는 곳으로 따로 적으니 제목에서는 뺀다
     out.push({ k: '업무', t, d: e ? e.d : '', who, p: pl ? [pl[0]] : [] });

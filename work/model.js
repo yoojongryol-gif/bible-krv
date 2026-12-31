@@ -33,7 +33,7 @@ const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : (x.p || []).length ? x.p.map(
 
 /* ---------- 업무: 정기 업무는 마감마다 따로 상태를 적는다 ---------- */
 const logId = (x, due) => x.id + '_' + due;
-const repN = x => x.rep ? REP.find(r => r[0] === x.rep)?.[1] || '' : x.src ? '수시' : ''; // 목록에 보이는 주기. 수시 업무에서 생긴 일은 '수시'
+const repN = x => x.rep ? REP.find(r => r[0] === x.rep)?.[1] || '' : x.src ? '수시 발생' : ''; // 목록에 보이는 주기. 수시 업무에서 생긴 일은 '수시 발생'
 const st = (x, due) => x.rep ? one('log', logId(x, due)) || { s: 0 } : x;
 function occ(x, d) { // d 가 들어 있는 주, 달, 해의 마감일
   if (x.rep === 'day') return d;
@@ -106,6 +106,7 @@ function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
   all('pap').forEach(x => { if (x.p === id && x.s && inR(x.d1)) out.push([x.d1, x.t, '대회 서류', 'papers/' + x.ev, 'w']); });
   all('meet').forEach(x => { if (at(x, id) && inR(x.d)) out.push([x.d, x.t, '회의', 'meet/' + x.id, 'm']); });
   all('att').forEach(x => { if (x.p === id && inR(x.d)) out.push([x.d, kindN(x.k), came(x).length + '명 참석', 'place/' + id, 'a']); });
+  all('tour').forEach(x => { if ([].concat(x.p || []).includes(id) && inR(x.d) && x.d <= ymd()) out.push([x.d, x.t, x.pl || '', 'tour/' + x.id, 'c']); });
   all('evt').forEach(x => { // 지난 일정과 기록. 되풀이 일정은 기록이나 출석을 남긴 날만 한 것으로 본다
     if (!at(x, id) || (x.rep && x.rep !== '없음') || !inR(x.d) || x.d > ymd()) return;
     const k = attK(x), i = k ? out.findIndex(o => o[4] === 'a' && o[0] === x.d && o[1] === k.n) : -1, n = i < 0 ? '' : out.splice(i, 1)[0][2];
@@ -134,12 +135,15 @@ function quarter(n = 0, t = ymd()) {
 
 /* ---------- 일정 ---------- */
 const isSp = p => !!(p || []).length && p.every(id => /^(spo|clu)$/.test(one('place', id)?.k)); // 종목이나 동아리만 고른 일인지. 이때는 기록 양식을 쓴다
-const attK = x => KINDS().find(k => k.n === x.t); // 출석을 세는 일정이면 그 항목
+const EK = ['훈련', '대회', '친선경기', '그 외']; // 종목 활동의 종류
+const ekOf = x => !isSp(x.p) ? '' : x.ek || (EK.includes(x.t) ? x.t : '그 외');
+const isAct = a => a[4] === 'e' || a[4] === 'c' || (a[4] === 'a' && EK.includes(a[1])), actK = a => a[4] === 'e' ? ekOf(a[5]) || '그 외' : a[4] === 'c' ? '대회' : a[1]; // 활동 내역 한 줄이 어떤 활동인지
+const attK = x => KINDS().find(k => k.n === x.t || k.n === x.ek); // 출석을 세는 일정이면 그 항목
 const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
 const evHit = (x, d) => x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d);
 const evOn = d => { const l = all('evt').filter(x => evHit(x, d)), of = l.map(x => x.of).filter(Boolean); return l.filter(x => !of.includes(x.id)); }; // 되풀이 일정에 그날 기록을 남기면 기록만 보인다
 function onDay(d, work, pl) { // 달력 한 칸: 일정, 대회, 회의, 업무
-  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).join(', '), hm(x.s), x.pl].filter(Boolean).join(' · ') }));
+  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, ek: ekOf(x), t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).join(', '), hm(x.s), x.pl].filter(Boolean).join(' · ') }));
   all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', p: [].concat(x.p || []), m: '대회' + (x.pl ? ' · ' + x.pl : '') }); });
   all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
   l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
