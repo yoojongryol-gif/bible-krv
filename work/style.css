@@ -200,3 +200,5 @@ main .calv{display:flex!important;flex-flow:row wrap!important;align-items:cente
 @media(min-width:900px){.wk .row.ev{padding:8px 10px!important}.wk .now{background:#F4F7FF}.wk.box{overflow:hidden}#app[data-r=cal] .hd p{width:auto;order:0;font-size:15px}.ar{width:36px;height:36px}.tdy,.pill,.pill select{min-height:36px;height:36px}}
 @media(min-width:900px){.cal .dayb{max-height:calc(100vh - 84px);overflow:auto}.cal .month button{min-height:max(84px,calc((100vh - 250px)/6))}.cal .month span{padding:2px 5px}}
 main.cols>.calv{align-content:flex-start}
+/* 버전 36: PC에서도 일정 목록은 달력 아래. 칸을 옆으로 채워 길어지지 않게 한다 */
+@media(min-width:900px){main.cal{grid-template-columns:minmax(0,1fr)!important}.cal .month button{min-height:max(64px,calc((100vh - 400px)/6))}.cal .dayb{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 12px;max-height:none;overflow:visible;padding-bottom:16px}.cal .dayb>:is(h2,.emp){grid-column:1/-1}.cal .dayb>:is(.row.ev,.addd,.emp){margin:0;padding-bottom:8px}.cal .dayb>.addd{min-height:52px;padding:0}}
