@@ -1,0 +1,130 @@
+// 기록을 읽고 세는 곳. 화면마다 따로 세지 않고 모두 여기의 함수를 쓴다(그래서 숫자가 늘 맞는다).
+// 과, 종목, 단계의 이름과 업무 내용은 모두 사용자의 기록에 있다. 이 파일에는 적지 않는다.
+const S3 = ['할 일', '했음', '점검 끝'], REP = [['day', '상시·일일'], ['week', '주간'], ['mon', '월간'], ['year', '연말']];
+const md = d => +d.slice(5, 7) + '월 ' + +d.slice(8) + '일', dw = d => DOW[toD(d).getDay()];
+const kd = d => (d.slice(0, 4) !== ymd().slice(0, 4) && Math.abs(gap(ymd(), d)) > 60 ? d.slice(0, 4) + '년 ' : '') + md(d) + ' ' + dw(d) + '요일';
+const hm = s => { if (!s) return ''; const [h, m] = s.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (m ? ' ' + m + '분' : ''); };
+const eom = (y, m) => new Date(y, m + 1, 0).getDate(); // m 은 0부터
+
+/* ---------- 기록 꺼내기와 넣기 ---------- */
+let memoOf = null, memo = {};
+function all(kind) { // 종류 하나의 기록 모두. 기록이 바뀔 때만 다시 만든다
+  if (memoOf !== Store.all()) { memoOf = Store.all(); memo = {}; }
+  return memo[kind] ??= Store.ids(kind + '-').flatMap(doc => Object.entries(Store.get(doc).i || {}).filter(([, v]) => v).map(([id, v]) => ({ id, doc, ...v })));
+}
+const one = (kind, id) => all(kind).find(x => x.id === id);
+const docOf = (kind, d) => kind + '-' + (kind === 'meet' ? (d || ymd()).slice(0, 7) : /^(task|log|att|evt|note)$/.test(kind) ? (d || ymd()).slice(0, 4) : 'all');
+function put(kind, id, v, d) { const x = one(kind, id); Store.set(x ? x.doc : docOf(kind, d), id, v); return id; }
+const del = (kind, id) => { const x = one(kind, id); if (x) Store.set(x.doc, id, null); return x; };
+const back = (kind, x) => { const { id, doc, ...v } = x; Store.many([[doc, id, v]]); };
+const cfg = (id, or) => Store.get('cfg-all').i?.[id] ?? or, setCfg = (id, v) => Store.set('cfg-all', id, v);
+
+/* ---------- 이름 ---------- */
+const lv = k => (cfg('lv') || {})[k] || { a: '상위', b: '중간', c: '우리' }[k];
+const byNo = (a, b) => (a.no ?? 999) - (b.no ?? 999) || a.n.localeCompare(b.n);
+const places = (k, hid) => all('place').filter(x => (!k || x.k === k) && (hid || !x.hide)).sort((a, b) => 'div spo clu'.indexOf(a.k) - 'div spo clu'.indexOf(b.k) || byNo(a, b));
+const pn = id => one('place', id)?.n || '없어진 곳';
+const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : (x.p || []).length ? x.p.map(pn).join(', ') : '공통';
+
+/* ---------- 업무: 되풀이 업무는 마감마다 따로 상태를 적는다 ---------- */
+const logId = (x, due) => x.id + '_' + due;
+const st = (x, due) => x.rep ? one('log', logId(x, due)) || { s: 0 } : x;
+function occ(x, d) { // d 가 들어 있는 주, 달, 해의 마감일
+  if (x.rep === 'day') return d;
+  if (x.rep === 'week') return add(d, (x.wd ?? 5) - toD(d).getDay());
+  const y = +d.slice(0, 4), m = x.rep === 'mon' ? +d.slice(5, 7) - 1 : (x.mon || 12) - 1;
+  return `${y}-${p2(m + 1)}-${p2(Math.min(x.dom || 31, eom(y, m)))}`;
+}
+function step(x, d, n) { // 앞뒤 마감일
+  if (x.rep === 'day') return add(d, n); if (x.rep === 'week') return add(d, 7 * n);
+  const f = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1 + (x.rep === 'mon' ? n : 12 * n), 1); return occ(x, ymd(f));
+}
+const from = x => x.from || '2000-01-01';
+function lateOf(x, t = ymd()) { // 놓친 마감 가운데 가장 최근 것
+  if (!x.rep) return x.due && x.due < t && !x.s ? x.due : ''; if (x.rep === 'day') return '';
+  let d = occ(x, t); if (d >= t) d = step(x, d, -1); return d >= from(x) && !st(x, d).s ? d : '';
+}
+function due1(x, t = ymd()) { // 화면의 단추가 다루는 마감: 놓친 것, 이번 것, 다음 것 차례
+  if (!x.rep) return x.due || ''; const l = lateOf(x, t); if (l) return l; const d = occ(x, t); return d >= from(x) ? d : step(x, d, 1);
+}
+function pend(t = ymd()) { // 아직 안 한 일 모두. 되풀이 업무는 놓친 것과 다음 것만
+  const out = [];
+  all('task').forEach(x => {
+    if (!x.rep) { if (!x.s) out.push({ x, due: x.due || '' }); return; }
+    const l = lateOf(x, t); if (l) out.push({ x, due: l });
+    let d = occ(x, t); while (d < t || d < from(x)) d = step(x, d, 1);
+    if (x.rep === 'day') { if (!st(x, d).s) out.push({ x, due: d }); return; }
+    for (let i = 0; i < 3 && st(x, d).s; i++) d = step(x, d, 1);
+    if (gap(t, d) <= 30) out.push({ x, due: d });
+  });
+  return out.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.x.t.localeCompare(b.x.t));
+}
+const sat = t => add(t, 6 - toD(t).getDay());
+function tiles(t = ymd()) {
+  const P = pend(t), late = P.filter(i => i.due && i.due < t), on = P.filter(i => i.due >= t);
+  return { late, day: on.filter(i => i.due === t), week: on.filter(i => i.due <= sat(t)), mon: on.filter(i => i.due <= add(t, 30)) };
+}
+const at = (x, id) => (x.p || []).includes(id);
+const left = (id, P = pend()) => P.filter(i => id === '' ? !(i.x.p || []).length && (!i.x.lv || i.x.lv === 'c') : at(i.x, id));
+function setS(x, due, s) { // 상태를 바꾸면 한 날과 점검한 날이 남아 현황이 저절로 쌓인다
+  const o = st(x, due), t = ymd(), v = { s, d1: s ? o.d1 || t : '', d2: s === 2 ? t : '' };
+  if (x.rep) put('log', logId(x, due), { k: x.id, due, ...v }, due); else put('task', x.id, v);
+}
+
+/* ---------- 과와 종목의 활동 내역 ---------- */
+function span(kind, n, t = ymd()) { // 한 달, 분기, 반기, 1년. n 은 앞뒤로 몇 번 옮겼는지
+  const L = { m: 1, q: 3, h: 6, y: 12 }[kind], f = new Date(+t.slice(0, 4), Math.floor((+t.slice(5, 7) - 1) / L) * L + n * L, 1), e = new Date(f.getFullYear(), f.getMonth() + L, 0), y = f.getFullYear(), m = f.getMonth();
+  return [ymd(f), ymd(e), kind === 'm' ? `${y}년 ${m + 1}월` : kind === 'q' ? `${y}년 ${m / 3 + 1}분기` : kind === 'h' ? `${y}년 ${m ? '하반기' : '상반기'}` : `${y}년`];
+}
+function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
+  const inR = d => d && d >= a && d <= b, out = [], daily = {};
+  all('task').forEach(x => { if (at(x, id) && !x.rep && x.s && inR(x.d1)) out.push([x.d1, x.t, x.s === 2 ? '점검 끝' : '했음', 'task/' + x.id, 't']); });
+  all('log').forEach(l => { const x = l.s && inR(l.d1) && one('task', l.k); if (!x || !at(x, id)) return;
+    if (x.rep === 'day') { const k = x.id + l.d1.slice(0, 7); daily[k] ??= [l.d1, x.t, 0, 'task/' + x.id, 't']; daily[k][2]++; if (l.d1 > daily[k][0]) daily[k][0] = l.d1; }
+    else out.push([l.d1, x.t, l.s === 2 ? '점검 끝' : '했음', 'task/' + x.id, 't']); });
+  Object.values(daily).forEach(x => out.push([x[0], x[1], x[2] + '번 함', x[3], x[4]]));
+  all('pap').forEach(x => { if (x.p === id && x.s && inR(x.d1)) out.push([x.d1, x.t, '대회 서류', 'papers/' + x.ev, 'w']); });
+  all('meet').forEach(x => { if (at(x, id) && inR(x.d)) out.push([x.d, x.t, '회의', 'meet/' + x.id, 'm']); });
+  all('att').forEach(x => { if (x.p === id && inR(x.d)) out.push([x.d, kindN(x.k), came(x).length + '명 참석', 'place/' + id, 'a']); });
+  return out.sort((p, q) => q[0].localeCompare(p[0]));
+}
+
+/* ---------- 출석: 평균 = 나온 횟수 ÷ 모인 횟수. 그날의 인원표를 함께 남겨, 나중에 들어오거나 나간 사람도 맞게 센다 ---------- */
+const KINDS = () => cfg('att')?.l || [{ id: 'k1', n: '훈련' }], kindN = k => KINDS().find(x => x.id === k)?.n || '모임';
+const members = (p, off) => all('mem').filter(x => x.p === p && !!x.off === !!off).sort((a, b) => a.n.localeCompare(b.n));
+const came = x => (x.m || []).filter(id => x.y?.[id]);
+const sess = (p, k, r) => all('att').filter(x => (!p || x.p === p) && (!k || x.k === k) && (!r || (x.d >= r[0] && x.d <= r[1]))).sort((a, b) => b.d.localeCompare(a.d));
+const rate = l => { const n = l.reduce((s, x) => s + (x.m || []).length, 0); return n ? Math.round(l.reduce((s, x) => s + came(x).length, 0) / n * 100) : null; };
+const rateOf = (l, id) => { const m = l.filter(x => (x.m || []).includes(id)); return m.length ? [Math.round(m.filter(x => x.y?.[id]).length / m.length * 100), m.filter(x => x.y?.[id]).length, m.length] : null; };
+
+/* ---------- 분기 점검: 월간 업무를 석 달 치 모은다 ---------- */
+function quarter(n = 0, t = ymd()) {
+  const r = span('q', n, t), k = r[0].slice(0, 4) + 'Q' + ((+r[0].slice(5, 7) - 1) / 3 + 1);
+  return { r, k, l: places().filter(p => p.k !== 'clu').map(p => {
+    let ok = 0, tot = 0; const miss = new Set();
+    all('task').filter(x => x.rep === 'mon' && at(x, p.id)).forEach(x => { for (let i = 0, d = occ(x, r[0]); i < 3; i++, d = step(x, d, 1)) if (d >= from(x)) { tot++; st(x, d).s ? ok++ : miss.add(x.t); } });
+    const A = p.k === 'spo' ? sess(p.id, KINDS()[0]?.id, r) : [];
+    return { p, ok, tot, miss: [...miss], a: A.length, ar: rate(A), on: tot > 0 || A.length > 0, s: one('qc', p.id + '_' + k)?.s || 0 };
+  }) };
+}
+
+/* ---------- 일정 ---------- */
+const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
+const evOn = d => all('evt').filter(x => x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d));
+function onDay(d, work) { // 달력 한 칸: 일정, 대회, 회의, 업무
+  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, m: [hm(x.s), x.pl].filter(Boolean).join(' · ') }));
+  all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', m: '대회' + (x.pl ? ' · ' + x.pl : '') }); });
+  all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
+  l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
+  if (work) all('task').forEach(x => { if (x.rep === 'day') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', done: !!st(x, d).s, m: pns(x) }); });
+  return l;
+}
+function coming(n = 5, t = ymd()) { const l = []; for (let d = t, i = 0; i < 60 && l.length < n; i++, d = add(d, 1)) onDay(d).forEach(x => l.push({ ...x, d })); return l.slice(0, n); }
+
+/* ---------- 대회와 공문 ---------- */
+const tours = () => all('tour').sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
+const tourOn = x => !x.end, evT = id => all('task').filter(x => x.ev === id).sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || (a.no || 0) - (b.no || 0));
+const papers = id => all('pap').filter(x => x.ev === id).sort((a, b) => (a.no || 0) - (b.no || 0));
+const offT = o => o == null || o === '' ? '승인 뒤 바로' : o === 0 ? '당일' : o < 0 ? -o + '일 전' : o + '일 뒤';
+const ntT = id => all('task').filter(x => x.nt === id), mtT = id => all('task').filter(x => x.mt === id);
+const ntOpen = x => !x.end;
