@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <p id="warn" role="alert" hidden></p>
@@ -25,15 +25,15 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 // 앱을 고칠 때마다 v 와 아래 파일 주소의 숫자를 함께 올린다
-window.WORK = { v: 13 };
+window.WORK = { v: 14 };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 navigator.storage?.persist?.().catch(() => {});
 </script>
-<script src="text.js?v=13"></script>
-<script src="store.js?v=13"></script>
-<script src="sync.js?v=13"></script>
-<script src="model.js?v=13"></script>
-<script src="read.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="text.js?v=14"></script>
+<script src="store.js?v=14"></script>
+<script src="sync.js?v=14"></script>
+<script src="model.js?v=14"></script>
+<script src="read.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

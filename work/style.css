@@ -98,3 +98,5 @@ input[type=range]{-webkit-appearance:auto;appearance:auto;height:44px;min-height
 .quick{padding:12px 16px 0}.quick .mini{padding-bottom:12px}.quick .mini input{min-width:0}.quick .mini button{flex:none;padding:0 14px}.quick .qd{background:var(--okl);color:var(--ok)}.qx{display:flex;align-items:center;gap:8px;font-size:15px}.qx a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.qx .lk{margin-left:auto}.quick .chips{padding-bottom:14px}
 
 .box>h2+.seg{margin:0 0 16px}.box>.chips+.hint{margin:0;padding:0 0 14px}
+
+.box>h2 .lk{white-space:nowrap}
