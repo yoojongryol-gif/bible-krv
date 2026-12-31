@@ -4,6 +4,7 @@ const S3 = ['미완료', '완료', '점검 완료'], REP = [['day', '상시·일
 const md = d => +d.slice(5, 7) + '월 ' + +d.slice(8) + '일', dw = d => DOW[toD(d).getDay()];
 const kd = d => (d.slice(0, 4) !== ymd().slice(0, 4) && Math.abs(gap(ymd(), d)) > 60 ? d.slice(0, 4) + '년 ' : '') + md(d) + ' ' + dw(d) + '요일';
 const hm = s => { if (!s) return ''; const [h, m] = s.split(':').map(Number); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시' + (m ? ' ' + m + '분' : ''); };
+const hms = x => hm(x.s) + (x.s2 ? `~${hm(x.s2)}` : ''); // 시작~종료
 const eom = (y, m) => new Date(y, m + 1, 0).getDate(); // m 은 0부터
 
 /* ---------- 기록 꺼내기와 등록 ---------- */
@@ -110,7 +111,7 @@ function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
   all('evt').forEach(x => { // 지난 일정과 기록. 되풀이 일정은 기록이나 출석을 남긴 날만 한 것으로 본다
     if (!at(x, id) || (x.rep && x.rep !== '없음') || !inR(x.d) || x.d > ymd()) return;
     const k = attK(x), i = k ? out.findIndex(o => o[4] === 'a' && o[0] === x.d && o[1] === k.n) : -1, n = i < 0 ? '' : out.splice(i, 1)[0][2];
-    out.push([x.d, x.t, [n, x.pl, (x.memo || '').split('\n')[0]].filter(Boolean).join(' · '), 'cal', 'e', x]); });
+    out.push([x.d, x.t, [n, hms(x), x.pl, (x.memo || '').split('\n')[0]].filter(Boolean).join(' · '), 'cal', 'e', x]); });
   return out.sort((p, q) => q[0].localeCompare(p[0]));
 }
 
@@ -143,7 +144,7 @@ const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
 const evHit = (x, d) => x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d);
 const evOn = d => { const l = all('evt').filter(x => evHit(x, d)), of = l.map(x => x.of).filter(Boolean); return l.filter(x => !of.includes(x.id)); }; // 되풀이 일정에 그날 기록을 남기면 기록만 보인다
 function onDay(d, work, pl) { // 달력 한 칸: 일정, 대회, 회의, 업무
-  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, ek: ekOf(x), t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).join(', '), hm(x.s), x.pl].filter(Boolean).join(' · ') }));
+  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, ek: ekOf(x), t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).join(', '), hms(x), x.pl].filter(Boolean).join(' · ') }));
   all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', p: [].concat(x.p || []), m: '대회' + (x.pl ? ' · ' + x.pl : '') }); });
   all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
   l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
