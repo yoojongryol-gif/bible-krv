@@ -66,7 +66,8 @@ function pend(t = ymd()) { // 아직 안 한 일 모두. 되풀이 업무는 놓
   });
   return out.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.x.t.localeCompare(b.x.t));
 }
-const sat = t => add(t, 6 - toD(t).getDay());
+const sat = t => add(t, 6 - toD(t).getDay()), week = t => [add(sat(t), -6), sat(t)].map(d => +d.slice(5, 7) + '/' + +d.slice(8)).join('~'); // 한 주는 일요일부터 토요일까지. '이번 주'는 어디서나 이 기준을 쓴다
+const nod = () => all('task').filter(x => !x.rep && !x.s && !x.due).map(x => ({ x, due: '' })); // 날짜를 정하지 않은 일
 function tiles(t = ymd()) {
   const P = pend(t), late = P.filter(i => i.due && i.due < t), on = P.filter(i => i.due >= t);
   return { late, day: on.filter(i => i.due === t), week: on.filter(i => i.due <= sat(t)), mon: on.filter(i => i.due <= add(t, 30)) };
