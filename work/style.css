@@ -178,3 +178,25 @@ input[type=date]:not([data-w]){max-width:180px}input[type=time]:not([data-w]){ma
 .calv .seg button{min-width:48px}
 @media(max-width:899px){.calv{display:grid!important;grid-template-columns:max-content minmax(0,1fr)}.calv>*{grid-column:1/-1}.calv>.seg{grid-column:1}.calv>.seg+.mv{grid-column:2;justify-content:flex-end;gap:4px}.calv>.seg button{min-width:42px;padding:0 12px}.lg label:first-child select{max-width:130px}}
 @media(min-width:900px){.wk .row.ev>span{padding-left:8px}.wk .row.ev>em{width:auto}}
+/* 버전 35: 일정 화면 모양 */
+.cm{display:inline-flex;align-items:center;gap:2px;margin-left:-10px;white-space:nowrap}.cm b{font-weight:700}.ar{width:40px;height:40px;border-radius:50%;color:var(--ac);font-size:26px;line-height:1}.ar:hover{background:var(--acl)}
+#app[data-r=cal] .hd{align-items:center}#app[data-r=cal] .hd>div{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}#app[data-r=cal] .hd p{order:-1;margin:0 0 0 2px;width:100%;line-height:16px}
+main .calv{display:flex!important;flex-flow:row wrap!important;align-items:center;gap:10px}.calv>*{flex:none}.calv>:is(.box,.month,.swp){width:100%}
+.tdy{min-height:40px;padding:0 16px;border-radius:99px;background:var(--acl);color:var(--ac);font-size:14px;font-weight:700}
+.calv>.lg{margin-left:auto;gap:8px;flex-wrap:nowrap}.pill{display:inline-flex!important;align-items:center;min-height:40px;margin:0!important;border-radius:99px;background:#fff;color:var(--ink)!important;font-size:14px}.pill.sw{gap:8px;padding:0 14px 0 8px;cursor:pointer}.pill.sw input{width:24px!important;height:24px!important;margin:0;accent-color:var(--ac)}.pill select{height:40px;margin:0;padding:0 12px;border:0;border-radius:99px;font-size:14px}
+/* 달력: 오늘은 파란 동그라미, 고른 날은 옅은 칸 */
+.calv>.month{padding:10px 8px 8px;border-radius:22px;box-shadow:0 2px 14px rgba(27,77,184,.07)}.month>i{font-weight:600}.month button{gap:3px;padding:5px 2px 6px;border-top:1px solid #EDF0F5}.month button>b{align-self:flex-start;min-width:24px;height:24px;padding:0 3px;font-size:14px;line-height:24px;font-weight:500;text-align:center}
+.month>:nth-child(7n){color:#2457C5}.month>button:nth-child(7n){color:var(--ink)}.month>button:nth-child(7n):not(.sun)>b{color:#2457C5}
+.month button.now>b{border-radius:50%;padding:0;background:var(--ac);color:#fff!important;font-weight:700}.month [aria-pressed=true]{background:#EAF0FE;box-shadow:none;border-radius:14px}
+.month span{padding:2px;border-radius:7px}.month span>em{border-radius:5px}
+.calb .month button>b{min-width:20px;height:20px;line-height:20px;font-size:13px}
+/* 고른 날의 일정: 소속 색을 옅게 깐 칸 */
+:is(.dayb,.swp) .row.ev{min-height:52px;margin-bottom:8px;padding:8px 12px;border-top:0;border-radius:16px;background:#F1F4F7}:is(.dayb,.swp) .ev.ka{background:#F4EEFC}:is(.dayb,.swp) .ev.kb{background:#EBF6F0}:is(.dayb,.swp) .ev.kc{background:#EDF2FE}:is(.dayb,.swp) .ev.kd{background:#FDEEF5}:is(.dayb,.swp) .ev .tag{background:#fff}:is(.dayb,.swp) .ev>em{font-size:14px}
+.dayb,.swp>.box,.swp.box{border-radius:22px;box-shadow:0 2px 14px rgba(27,77,184,.07)}
+.addd{display:block;width:100%;min-height:46px;margin:4px 0 16px;border-radius:16px;background:var(--acl);color:var(--ac);font-size:15px;font-weight:700}
+.emp{display:flex;align-items:center;gap:10px;padding:4px 0 14px;color:var(--mut);font-size:15px}
+.wk section>div{padding:4px 0}
+@media(max-width:899px){#app[data-r=cal] .gear{font-size:0;gap:0;padding:0 8px}#app[data-r=cal] h1{font-size:24px}.calv>.lg{order:9;margin:0;width:100%;justify-content:space-between}.calv>.tdy{margin-left:auto}.month button{min-height:60px}}
+@media(min-width:900px){.wk .row.ev{padding:8px 10px!important}.wk .now{background:#F4F7FF}.wk.box{overflow:hidden}#app[data-r=cal] .hd p{width:auto;order:0;font-size:15px}.ar{width:36px;height:36px}.tdy,.pill,.pill select{min-height:36px;height:36px}}
+@media(min-width:900px){.cal .dayb{max-height:calc(100vh - 84px);overflow:auto}.cal .month button{min-height:max(84px,calc((100vh - 250px)/6))}.cal .month span{padding:2px 5px}}
+main.cols>.calv{align-content:flex-start}
