@@ -70,10 +70,11 @@ function pend(t = ymd()) { // 아직 안 한 일 모두. 정기 업무는 놓친
   return out.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.x.t.localeCompare(b.x.t));
 }
 const sat = t => add(t, 6 - toD(t).getDay()), week = t => [add(sat(t), -6), sat(t)].map(d => +d.slice(5, 7) + '/' + +d.slice(8)).join('~'); // 한 주는 일요일부터 토요일까지. '이번 주'는 어디서나 이 기준을 쓴다
-const miss = x => [x.np && (x.nl ? '담당·소속 미정' : '담당 미정'), !x.rep && !x.due && '날짜 없음'].filter(Boolean); // 아직 비어 있는 뼈대. nl: 소속을, np: 담당을 정하지 않고 저장한 업무(공통을 고른 것과 다르다)
+const miss = x => [x.np ? (x.nl ? '담당·소속 미정' : '담당 미정') : x.nl && '소속 미정', !x.rep && !x.due && '날짜 없음'].filter(Boolean); // 아직 비어 있는 뼈대. nl: 소속을, np: 담당을 정하지 않고 저장한 업무(공통을 고른 것과 다르다)
 // 소속: 세 단계와 동아리(d). 담당을 고르면 저절로 정해진다. cl: 동아리를 정하지 않고 소속만 동아리로 고른 것
 const affOf = (p, com) => (p || []).length ? (p.some(id => one('place', id)?.k === 'clu') && !p.some(id => /^(div|spo)$/.test(one('place', id)?.k)) ? 'd' : 'c') : com ? 'c' : '';
-const aff = x => /^[ab]$/.test(x.lv) ? x.lv : x.nl ? '' : x.cl ? 'd' : affOf(x.p, 1), affN = k => k === 'd' ? '동아리' : k ? lv(k) : '미정';
+const affIn = (p, com) => (p || []).join() === 'me' ? '' : affOf(p, com); // 업무를 등록할 때. 개인 업무는 다른 단계의 일일 수도 있어 저절로 정하지 않는다
+const aff = x => /^[ab]$/.test(x.lv) ? x.lv : x.nl ? '' : x.cl ? 'd' : x.cx ? 'c' : affOf(x.p, 1), affN = k => k === 'd' ? '동아리' : k ? lv(k) : '미정';
 const waits = x => String(x.memo || '').split(/[,\n]/).map(t => t.trim()).filter(t => t.length < 12 && /대기$/.test(t)); // 비고의 승인 대기, 자료 대기
 const tidy = () => all('task').filter(x => (x.rep || !x.s) && miss(x).length).map(x => ({ x, due: due1(x) }));
 function tiles(t = ymd()) {
@@ -115,11 +116,11 @@ function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
   all('pap').forEach(x => { if (x.p === id && x.s && inR(x.d1)) out.push([x.d1, x.t, '행사 서류', 'papers/' + x.ev, 'w']); });
   all('meet').forEach(x => { if (at(x, id) && inR(x.d)) out.push([x.d, x.t, '회의', 'meet/' + x.id, 'm']); });
   all('att').forEach(x => { if (x.p === id && inR(x.d)) out.push([x.d, kindN(x.k), came(x).length + '명 참석', 'place/' + id, 'a', null, x.k]); });
-  all('tour').forEach(x => { if ([].concat(x.p || []).includes(id) && inR(x.d) && x.d <= ymd()) out.push([x.d, x.t, x.pl || '', 'tour/' + x.id, 'c']); });
+  all('tour').forEach(x => { if ([].concat(x.p || [], x.h || []).includes(id) && inR(x.d) && x.d <= ymd()) out.push([x.d, x.t, x.pl || '', 'tour/' + x.id, 'c']); });
   all('evt').forEach(x => { // 지난 일정과 기록. 되풀이 일정은 기록이나 출석을 남긴 날만 한 것으로 본다
     if (!at(x, id) || (x.rep && x.rep !== '없음') || !inR(x.d) || x.d > ymd()) return;
     const k = attK(x), i = k ? out.findIndex(o => o[4] === 'a' && o[0] === x.d && o[1] === k.n) : -1, n = i < 0 ? '' : out.splice(i, 1)[0][2];
-    out.push([x.d, x.t, [n, hms(x), x.pl, (x.memo || '').split('\n')[0]].filter(Boolean).join(' · '), 'cal', 'e', x]); });
+    out.push([x.d, evL(x), [n, ...evM(x), (x.memo || '').split('\n')[0]].filter(Boolean).join(' · '), 'cal', 'e', x]); });
   return out.sort((p, q) => q[0].localeCompare(p[0]));
 }
 
@@ -147,22 +148,31 @@ const isSp = p => !!(p || []).length && p.every(id => /^(spo|clu)$/.test(one('pl
 const EK = ['훈련', '대회', '친선경기', '그 외']; // 종목 활동의 종류
 const ekOf = x => !isSp(x.p) ? '' : x.ek || (EK.includes(x.t) ? x.t : '그 외');
 const isAct = a => a[4] === 'e' || a[4] === 'c' || (a[4] === 'a' && EK.includes(a[1])), actK = a => a[4] === 'e' ? ekOf(a[5]) || '그 외' : a[4] === 'c' ? '대회' : a[1]; // 활동 내역 한 줄이 어떤 활동인지
+// 종목 활동의 이름: 종목, 종류, 시작 시간, 꼬리표(tg: 어느 대회인지, 상대가 누구인지). 직접 적은 제목이 있는 예전 기록은 그 제목을 그대로 쓴다
+const ekStd = x => { const k = ekOf(x); return !!k && k !== '그 외' && (!x.t || nm(x.t) === nm(k)); };
+const evL = x => {
+  const P = x.p || [], k = ekOf(x), p = P.length === 1 && P[0] !== 'me' ? nm(pn(P[0])) : '';
+  const b = ekStd(x) ? P.map(pn).join(', ') + ' ' + k : !p ? x.t : nm(x.t) === p ? x.t + (k && k !== '그 외' ? ' ' + k : '') : nm(x.t).includes(p) ? x.t : pn(P[0]) + ' ' + x.t;
+  return b + (k && x.s ? ' ' + hm(x.s) : '') + (x.tg ? ' · ' + x.tg : '');
+};
+const evM = x => [ekOf(x) ? x.s2 && hms(x) : hms(x), x.pl]; // 이름에 없는 것만 작은 글로
 const attK = x => KINDS().find(k => k.n === x.t || k.n === x.ek); // 출석을 세는 일정이면 그 항목
 const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
 const evHit = (x, d) => (x.skip || []).includes(d) ? false : x.rep === '매일' ? d >= x.d : x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d);
 const evOn = d => { const l = all('evt').filter(x => evHit(x, d)), of = l.map(x => x.of).filter(Boolean); return l.filter(x => !of.includes(x.id)); }; // 되풀이 일정에 그날 기록을 남기면 기록만 보인다
 function onDay(d, work, pl) { // 달력 한 칸: 일정, 행사, 회의, 업무
-  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, r: x.rep, ek: ekOf(x), t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).filter(n => nm(n) !== nm(x.t)).join(', '), hms(x), x.pl].filter(Boolean).join(' · ') }));
-  all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', p: [].concat(x.p || []), m: '행사' + (x.pl ? ' · ' + x.pl : '') }); });
+  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, r: x.rep, ek: ekStd(x) ? '' : ekOf(x), t: evL(x), lv: x.lv || 'c', s: x.s, p: x.p || [], m: [((x.p || []).length > 1 || at(x, 'me')) && !ekStd(x) ? x.p.map(pn).join(', ') : '', ...evM(x)].filter(Boolean).join(' · ') }));
+  all('tour').forEach(x => { if (x.d && d >= x.d && d <= tEnd(x)) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: [].concat(x.p || [], x.h || []), m: ['행사', hms(x), x.pl].filter(Boolean).join(' · ') }); });
   all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
   l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
   if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', p: x.p || [], done: !!st(x, d).s, m: [pns(x), hm(x.tm), x.pl].filter(Boolean).join(' · ') }); });
   return pl ? l.filter(x => x.p.includes(pl)) : l;
 }
-function coming(n = 5, t = ymd(), w = 60, pl = '') { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, false, pl).forEach(x => { if (x.r !== '매일' || !l.some(y => y.id === x.id)) l.push({ ...x, d }); }); return l.slice(0, n); }
+function coming(n = 5, t = ymd(), w = 60, pl = '') { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, false, pl).forEach(x => { if ((x.r !== '매일' && x.k !== 'tour') || !l.some(y => y.id === x.id)) l.push({ ...x, d }); }); return l.slice(0, n); }
 
 /* ---------- 행사와 공문 ---------- */
 const tours = () => all('tour').sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
+const tEnd = x => x.e > x.d ? x.e : x.d || '', tDue = (x, off) => off == null || !x.d ? '' : add(off > 0 ? tEnd(x) : x.d, off); // 여러 날이면 끝난 뒤의 일은 종료일부터 센다
 const tourOn = x => !x.end, evT = id => all('task').filter(x => x.ev === id).sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || (a.no || 0) - (b.no || 0));
 const papers = id => all('pap').filter(x => x.ev === id).sort((a, b) => (a.no || 0) - (b.no || 0));
 const offT = o => o == null || o === '' ? '승인 뒤 바로' : o === 0 ? '당일' : o < 0 ? -o + '일 전' : o + '일 뒤';
