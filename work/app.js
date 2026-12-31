@@ -338,7 +338,7 @@ const ownT = x => isSp(x.p) && ekOf(x) !== '그 외' && !ekStd(x) ? 1 : 0; // �
 const evNew = (x, o) => { const k = ekOf(x), own = ownT(x) && x.t; return { t: k === '그 외' ? x.t : '', ek: k, tg: x.tg || (own && k !== '훈련' && k !== MO ? own : ''), emo: own && (k === '훈련' || k === MO) ? own : '', p: x.p, lv: x.lv === affOf(x.p, 1) ? '' : x.lv, es: x.s || '', et2: x.s2 || '', epl: x.pl || '', ...o }; };
 // 반복으로 잡아 둔 날에 같은 활동을 적으면 그 계획의 기록으로 잇는다. 그래서 달력에 두 번 나오지 않는다
 const planOf = (f, p) => all('evt').find(x => isRep(x.rep) && evHit(x, f.ed) && isSp(x.p) && ekOf(x) === f.ek && (x.p || []).some(i => p.includes(i)) && (!x.s || !f.es || x.s === f.es) && !all('evt').some(y => y.of === x.id && y.d === f.ed))?.id || '';
-const evTime = () => `${inp('ed', isSp(UI.f.p || UI.f.evp) ? '실행일' : '날짜', 'type="date"')}<div class="two">${inp('es', '시작 시간', 'type="time"')}${inp('et2', '종료 시간', 'type="time"')}</div>`;
+const evTime = () => `<div class="when">${inp('ed', isSp(UI.f.p || UI.f.evp) ? '실행일' : '날짜', 'type="date"')}${inp('es', '시작 시간', 'type="time"')}${inp('et2', '종료 시간', 'type="time"')}</div>`;
 const badT = f => { if (!f.et2 || (f.es && f.et2 > f.es) || f.ee > f.ed) return false; toast(f.es ? '종료 시간이 시작 시간보다 늦어야 합니다' : '시작 시간을 입력해 주세요'); return true; };
 const RP = { 없음: '안 함', 매일: '매일', 매주: '매주', 매월: '매월', 매년: '매년' };
 const repS = f => { const r = f.er, d = f.ed; return !isRep(r) || !d ? '' : `${r === '매일' ? '매일' : r === '매주' ? `매주 ${dw(d)}요일` : r === '매월' ? `매월 ${+d.slice(8)}일` : `매년 ${md(d)}`} · ${md(d)}부터 계속 표시됩니다`; };
