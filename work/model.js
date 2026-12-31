@@ -172,7 +172,7 @@ function onDay(d, work, pl) { // 달력 한 칸: 일정, 행사, 회의, 업무
   l.sort((a, b) => (a.k === 'task' && !a.s) - (b.k === 'task' && !b.s) || (a.s || '').localeCompare(b.s || '')); // 시간순. 시간이 없는 일정은 맨 위, 시간이 없는 업무는 맨 아래
   return pl ? l.filter(x => x.p.includes(pl) || (x.k === 'evt' && runs(x, pl))) : l;
 }
-function coming(n = 5, t = ymd(), w = 60, pl = '') { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, false, pl).forEach(x => { if ((x.r !== '매일' && x.k !== 'tour') || !l.some(y => y.id === x.id)) l.push({ ...x, d }); }); return l.slice(0, n); }
+function coming(n = 5, t = ymd(), w = 60, pl = '', work = false) { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, work, pl).forEach(x => { if ((x.r !== '매일' && x.k !== 'tour') || !l.some(y => y.id === x.id)) l.push({ ...x, d }); }); return l.slice(0, n); }
 
 /* ---------- 행사와 공문 ---------- */
 const tours = () => all('tour').sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
