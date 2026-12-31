@@ -245,7 +245,7 @@ const devCard = () => { // 이 기기가 다른 기기와 맞춰지지 않았으
 function login(S, h = '') {
   const m = S.err ? `<p class="warn">${esc(S.err)}</p>` : S.msg ? `<p class="none">${esc(S.msg)}</p>` : '';
   if (S.other) return box('다른 계정입니다', `<p class="none">이 기기의 기록을 이 계정에도 합칠까요?</p><div class="two">${btn('sJoin', '합치기', 'b1')}${btn('sOut', '로그아웃', 'b2')}</div>`);
-  if (S.user) return box('계정', `<div class="row"><span>${esc(S.email)}<small>${S.off ? '인터넷이 없어 이 기기에만 저장 중' : S.err ? '맞추지 못함' : S.wait ? '올리는 중' : S.live ? '모든 기기와 맞춰짐' : '연결하는 중'}</small></span>${btn('sOut', '로그아웃', 'cy s0')}</div>${m}${S.err ? btn('sNow', '다시 맞추기', 'lk') : ''}`);
+  if (S.user) return box('계정', `<div class="row"><span>${esc(S.email)}<small>${S.off ? '인터넷이 없어 이 기기에만 저장 중' : S.err ? '맞추지 못함' : S.wait ? '올리는 중' : S.live ? named() || S.n ? `계정과 맞춰짐 · 기록 ${S.n}건` : '연결됨 · 계정에 아직 기록이 없습니다' : '연결하는 중'}</small></span>${btn('sOut', '로그아웃', 'cy s0')}</div>${m}${S.err ? btn('sNow', '다시 맞추기', 'lk') : ''}${S.live && !S.wait && !named() ? '<p class="none">과와 종목이 들어 있는 기기의 업무창에서도 같은 메일로 로그인해 주세요. 그러면 여기에도 나타납니다.</p>' : ''}`);
   return box(h || '계정', `<div class="stack">${h ? '' : '<p class="none">로그인하면 휴대폰과 PC에서 같은 기록을 봅니다. 나의 하루와 같은 계정을 써도 기록은 따로 저장됩니다.</p>'}<label class="in">이메일<input id="em" type="email" autocomplete="username" value="${esc(UI.em)}"></label><label class="in">비밀번호<input id="pw" type="password" autocomplete="current-password" value="${esc(UI.pw)}"></label>${m}${btn('sIn', S.busy ? '잠시만요' : '로그인', 'b1 full', S.busy ? 'disabled' : '')}<div class="two">${btn('sNew', '계정 만들기', 'lk')}${btn('sForgot', '비밀번호 찾기', 'lk')}</div></div>`);
 }
 

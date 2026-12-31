@@ -7,7 +7,7 @@ const Sync = (() => {
   const EMU = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.WORK_EMU; // 시험용 서버는 개발 컴퓨터에서만
   const META = 'workapp.sync', BEFORE = 'workapp.before', K = 'workapp', MAX = 1000000;
   let M = null, app, auth, db, loading = null, user = null, unsub = null, live = false, tick = null, wait = null, hid = 0, lp = false, gen = 0, bad = 0;
-  let R = {}, sending = false, again = false, big = '', S = { err: '', msg: '', busy: false, other: false };
+  let lost = '', R = {}, sending = false, again = false, big = '', S = { err: '', msg: '', busy: false, other: false };
   let meta = {}; try { meta = JSON.parse(localStorage.getItem(META)) || {}; } catch (e) {}
   const save = () => { try { localStorage.setItem(META, JSON.stringify(meta)); } catch (e) {} };
   const show = o => { Object.assign(S, o); Store.ping(); };
@@ -49,7 +49,7 @@ const Sync = (() => {
   const docId = id => K + '__' + encodeURIComponent(id);
 
   // 문서 하나를 받은 내용과 합친다. 돌려주는 값은 합친 뒤의 글
-  function take(id, v) { let o; try { o = JSON.parse(v); } catch (e) { return false; } return Store.mix(id, o); }
+  function take(id, v) { let o; try { o = JSON.parse(v); } catch (e) { lost = id; return false; } if (lost === id) lost = ''; return Store.mix(id, o); }
   function listen() {
     if (!user || S.other) return; stop(); const g = gen; R = {};
     wait = setTimeout(() => { if (g === gen && !live) fail({ code: 'timeout' }); }, 15000);
@@ -97,6 +97,7 @@ const Sync = (() => {
     try { if (navigator.onLine === false) throw { code: 'auth/network-request-failed' }; await load(); const ok = await f(); S.busy = false; show({ msg: ok || '' }); return true; }
     catch (e) { S.busy = false; show({ msg: '', err: text(e) }); return false; }
   }
+  const count = () => Object.entries(R).reduce((n, [id, v]) => { if (id.startsWith('cfg-')) return n; try { return n + JSON.parse(v).filter(x => x[2]).length; } catch (e) { return n; } }, 0); // 계정에 실제로 있는 기록 수
   const waiting = () => live && Object.keys(Store.all()).some(id => { const p = Store.pack(id); return p && p !== R[id]; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); if (live) push(); } else if (user && !S.other && (!live || Date.now() - hid > 30000)) listen(); });
   addEventListener('online', () => { if (user && !S.other) { S.err = ''; listen(); } }); addEventListener('offline', () => show({}));
@@ -110,7 +111,7 @@ const Sync = (() => {
     now: () => { if (user && !S.other) { S.err = ''; listen(); } else Sync.start(); },
     edit: () => { if (live) later(); },
     before: () => localStorage.getItem(BEFORE),
-    state: () => ({ ...S, on: !!meta.on, email: user?.email || '', user: !!user, live, at: meta.at || 0, wait: sending || waiting(), off: navigator.onLine === false }),
+    state: () => ({ ...S, err: S.err || (lost ? '계정의 기록 일부를 읽지 못했습니다. (' + lost + ')' : ''), on: !!meta.on, email: user?.email || '', user: !!user, live, n: live ? count() : 0, at: meta.at || 0, wait: sending || waiting(), off: navigator.onLine === false }),
     // 나의 하루의 기록을 읽기만 한다. { 문서: 내용 }
     async oldApp() {
       await load(); if (!user) throw { code: 'unauthenticated' };
