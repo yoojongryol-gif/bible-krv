@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>업무창</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="할 일, 일정, 대회, 회의록을 한곳에서 보는 업무 앱">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F3F5F8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="업무창">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<p id="warn" role="alert" hidden></p>
+<div id="app"></div>
+<nav id="nav" aria-label="주 메뉴" hidden></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+// 앱을 고칠 때마다 v 와 아래 파일 주소의 숫자를 함께 올린다
+window.WORK = { v: 1 };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
+</script>
+<script src="text.js?v=1"></script>
+<script src="store.js?v=1"></script>
+<script src="sync.js?v=1"></script>
+<script src="model.js?v=1"></script>
+<script src="read.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
