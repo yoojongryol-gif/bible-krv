@@ -112,15 +112,15 @@ function quarter(n = 0, t = ymd()) {
 /* ---------- 일정 ---------- */
 const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
 const evOn = d => all('evt').filter(x => x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d));
-function onDay(d, work) { // 달력 한 칸: 일정, 대회, 회의, 업무
-  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, m: [hm(x.s), x.pl].filter(Boolean).join(' · ') }));
-  all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', m: '대회' + (x.pl ? ' · ' + x.pl : '') }); });
-  all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
+function onDay(d, work, pl) { // 달력 한 칸: 일정, 대회, 회의, 업무
+  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: [(x.p || []).map(pn).join(', '), hm(x.s), x.pl].filter(Boolean).join(' · ') }));
+  all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', p: [].concat(x.p || []), m: '대회' + (x.pl ? ' · ' + x.pl : '') }); });
+  all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
   l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
-  if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', done: !!st(x, d).s, m: pns(x) }); });
-  return l;
+  if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', p: x.p || [], done: !!st(x, d).s, m: pns(x) }); });
+  return pl ? l.filter(x => x.p.includes(pl)) : l;
 }
-function coming(n = 5, t = ymd(), w = 60) { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d).forEach(x => l.push({ ...x, d })); return l.slice(0, n); }
+function coming(n = 5, t = ymd(), w = 60, pl = '') { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, false, pl).forEach(x => l.push({ ...x, d })); return l.slice(0, n); }
 
 /* ---------- 대회와 공문 ---------- */
 const tours = () => all('tour').sort((a, b) => (a.d || '9').localeCompare(b.d || '9'));
