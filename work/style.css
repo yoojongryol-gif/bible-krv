@@ -88,3 +88,7 @@ main.cal{grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr)}.cal .month but
 .pcs{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}.pcs b{font-size:36px;line-height:48px;color:var(--ac)}.pcs .b2{flex:none;width:64px;font-size:24px}
 input[type=range]{-webkit-appearance:auto;appearance:auto;height:44px;min-height:44px;padding:0;border:0;background:none;accent-color:var(--ac)}
 .pch{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 0 14px;font-size:14px;color:var(--mut)}.pch b{margin-left:4px;color:var(--ink)}
+
+.month,.month button{touch-action:pan-y}#app main{overflow-x:clip}
+.hm{display:inline-flex;align-items:center;margin-left:-14px}.hm button{width:44px;height:44px;font-size:20px;color:var(--ac)}.hm b{min-width:38px;text-align:center;font-weight:600}
+.calb{overflow:hidden}.box>h2>.hm{font-size:16px;color:var(--ink)}
