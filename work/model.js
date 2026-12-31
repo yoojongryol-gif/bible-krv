@@ -31,7 +31,7 @@ const byNo = (a, b) => (a.no ?? 999) - (b.no ?? 999) || a.n.localeCompare(b.n);
 const places = (k, hid) => all('place').filter(x => (!k || x.k === k) && (hid || !x.hide)).sort((a, b) => 'div spo clu'.indexOf(a.k) - 'div spo clu'.indexOf(b.k) || byNo(a, b));
 const nm = t => String(t || '').replace(/\s/g, '').toLowerCase();
 const pn = id => one('place', id)?.n || '없어진 곳';
-const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : (x.p || []).length ? x.p.map(pn).join(', ') : '공통';
+const pns = x => x.lv && x.lv !== 'c' ? lv(x.lv) : x.np ? '담당 미정' : (x.p || []).length ? x.p.map(pn).join(', ') : '공통';
 
 /* ---------- 업무: 정기 업무는 마감마다 따로 상태를 적는다 ---------- */
 const logId = (x, due) => x.id + '_' + due;
@@ -70,16 +70,23 @@ function pend(t = ymd()) { // 아직 안 한 일 모두. 정기 업무는 놓친
   return out.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.x.t.localeCompare(b.x.t));
 }
 const sat = t => add(t, 6 - toD(t).getDay()), week = t => [add(sat(t), -6), sat(t)].map(d => +d.slice(5, 7) + '/' + +d.slice(8)).join('~'); // 한 주는 일요일부터 토요일까지. '이번 주'는 어디서나 이 기준을 쓴다
-const nod = () => all('task').filter(x => !x.rep && !x.s && !x.due).map(x => ({ x, due: '' })); // 날짜를 정하지 않은 일
+const miss = x => [x.np && (x.nl ? '담당·소속 미정' : '담당 미정'), !x.rep && !x.due && '날짜 없음'].filter(Boolean); // 아직 비어 있는 뼈대. nl: 소속을, np: 담당을 정하지 않고 저장한 업무(공통을 고른 것과 다르다)
+// 소속: 세 단계와 동아리(d). 담당을 고르면 저절로 정해진다. cl: 동아리를 정하지 않고 소속만 동아리로 고른 것
+const affOf = (p, com) => (p || []).length ? (p.some(id => one('place', id)?.k === 'clu') && !p.some(id => /^(div|spo)$/.test(one('place', id)?.k)) ? 'd' : 'c') : com ? 'c' : '';
+const aff = x => /^[ab]$/.test(x.lv) ? x.lv : x.nl ? '' : x.cl ? 'd' : affOf(x.p, 1), affN = k => k === 'd' ? '동아리' : k ? lv(k) : '미정';
+const waits = x => String(x.memo || '').split(/[,\n]/).map(t => t.trim()).filter(t => t.length < 12 && /대기$/.test(t)); // 비고의 승인 대기, 자료 대기
+const tidy = () => all('task').filter(x => (x.rep || !x.s) && miss(x).length).map(x => ({ x, due: due1(x) }));
 function tiles(t = ymd()) {
   const P = pend(t), late = P.filter(i => i.due && i.due < t), on = P.filter(i => i.due >= t);
   return { late, day: on.filter(i => i.due === t), week: on.filter(i => i.due <= sat(t)), mon: on.filter(i => i.due <= add(t, 30)) };
 }
 const at = (x, id) => (x.p || []).includes(id);
 const left = (id, P = pend()) => P.filter(i => id === '' ? !(i.x.p || []).length && (!i.x.lv || i.x.lv === 'c') : at(i.x, id));
+const checker = () => cfg('me')?.n || '본인'; // 점검한 사람의 기본값
 function setS(x, due, s) { // 상태를 바꾸면 완료일과 점검일이 남아 현황이 저절로 쌓인다
-  const o = st(x, due), t = ymd(), v = { s, d1: s ? o.d1 || t : '', d2: s === 2 ? t : '' }; if (isP(x) && !s && o.s) v.pc = 0; // 다 한 것을 되돌리면 처음부터
-  if (x.rep) put('log', logId(x, due), { k: x.id, due, ...v }, due); else put('task', x.id, v);
+  const o = st(x, due); if (s === 2 && o.s !== 2 && x.pr && !o.dk) return false; // 서류가 필요한 업무는 서류를 확인해야 점검 완료가 된다
+  const t = ymd(), v = { s, d1: s ? o.d1 || t : '', d2: s === 2 ? t : '', by: s === 2 ? checker() : '' }; if (isP(x) && !s && o.s) v.pc = 0; // 다 한 것을 되돌리면 처음부터
+  if (x.rep) put('log', logId(x, due), { k: x.id, due, ...v }, due); else put('task', x.id, v); return true;
 }
 
 // 쌓아 가는 업무는 완료 여부가 아니라 몇 %인지로 점검한다. 연간 업무는 따로 정하지 않으면 %로 본다
@@ -149,7 +156,7 @@ function onDay(d, work, pl) { // 달력 한 칸: 일정, 행사, 회의, 업무
   all('tour').forEach(x => { if (x.d === d) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', p: [].concat(x.p || []), m: '행사' + (x.pl ? ' · ' + x.pl : '') }); });
   all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
   l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
-  if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', p: x.p || [], done: !!st(x, d).s, m: pns(x) }); });
+  if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', p: x.p || [], done: !!st(x, d).s, m: [pns(x), hm(x.tm), x.pl].filter(Boolean).join(' · ') }); });
   return pl ? l.filter(x => x.p.includes(pl)) : l;
 }
 function coming(n = 5, t = ymd(), w = 60, pl = '') { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, false, pl).forEach(x => { if (x.r !== '매일' || !l.some(y => y.id === x.id)) l.push({ ...x, d }); }); return l.slice(0, n); }
@@ -161,3 +168,17 @@ const papers = id => all('pap').filter(x => x.ev === id).sort((a, b) => (a.no ||
 const offT = o => o == null || o === '' ? '승인 뒤 바로' : o === 0 ? '당일' : o < 0 ? -o + '일 전' : o + '일 뒤';
 const ntT = id => all('task').filter(x => x.nt === id), mtT = id => all('task').filter(x => x.mt === id);
 const ntOpen = x => !x.end;
+
+/* ---------- 골라 쓰는 문구: 처음 것은 누구나 쓰는 말만, 직접 적은 말은 사용자의 기록(phr)에 쌓인다 ---------- */
+const PHR = { w: ['자료 수집', '공문 작성', '장소 예약', '결과 보고', '취합', '공지', '보고', '예약', '점검', '자료 요청'], a: ['워크숍', '식사'], m: ['일정 확정', '담당자 지정', '다음 회의에서 재논의'], n: ['승인 대기', '자료 대기', '담당자 확인 필요'] };
+function phrs(k) { // 자주 쓴 차례. 직접 적은 말은 두 번째 쓸 때부터 앞에 나온다
+  const m = new Map(PHR[k].map((t, i) => [nm(t), { t, n: 1.5 - i / 100, ids: [] }]));
+  all('phr').filter(x => x.k === k).forEach(x => { const o = m.get(nm(x.t)) || { t: x.t, n: 0, ids: [] }; o.n += x.n || 0; o.x ||= x.x; o.ids.push(x.id); m.set(nm(x.t), o); });
+  return [...m.values()].filter(o => !o.x).sort((a, b) => b.n - a.n);
+}
+function learn(k, t) { // 적은 말에 있던 문구가 들어 있으면 그 문구를 센 것으로, 없으면 새 문구로 남긴다
+  t = String(t || '').trim(); if (!t || t.length > 30 || t.includes('\n')) return; let r = nm(t); const hit = [];
+  [...phrs(k)].sort((a, b) => b.t.length - a.t.length).forEach(o => { if (r.includes(nm(o.t))) { hit.push(o); r = r.replace(nm(o.t), '|'); } });
+  (hit.length ? hit : [{ t, ids: [] }]).forEach(o => { const id = o.ids[0]; put('phr', id || uid(), id ? { n: (one('phr', id).n || 0) + 1 } : { k, t: o.t, n: 1 }); });
+}
+function unphr(k, t) { const L = all('phr').filter(x => x.k === k && nm(x.t) === nm(t)); if (L.length) L.forEach(x => put('phr', x.id, { x: 1 })); else put('phr', uid(), { k, t, n: 0, x: 1 }); }
