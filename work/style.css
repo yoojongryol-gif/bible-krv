@@ -137,6 +137,11 @@ main .calv{display:flex;flex-direction:column;gap:12px}.wk section{display:flex;
 .nums.n4{gap:8px;padding-bottom:16px}.nums.n4>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px 8px;border-radius:14px;background:#F6F8FB;font-size:13px;white-space:nowrap}.nums.n4 b{font-size:18px;line-height:22px;color:var(--mut)}.nums.n4 .ico{background:#fff;color:var(--mut)}.nums.n4 .has{background:var(--acl);color:var(--ink)}.nums.n4 .has :is(b,.ico){color:var(--ac)}
 /* 설정 */
 .box>.sub:first-child{border-top:0}.set>summary{gap:12px}.set>summary b{flex:1}.set[open]>summary>.ch{transform:rotate(90deg)}.set>div{padding:0 0 12px 44px}.set .mini{padding:12px 0 4px}.set .stack{padding:4px 0 8px}.set .seg{margin-bottom:8px}
-@media(min-width:900px){.seg button{min-height:34px;padding:0 18px}.pbar .seg button{padding:0 13px}.cols .stack>.b1.full,.exf>.b1.full{width:max-content;min-width:120px;min-height:44px;font-size:15px}}
+@media(min-width:900px){.seg button{min-height:34px;padding:0 18px}.pbar .seg button{padding:0 13px}}
 @media(min-width:900px){.calv{display:grid!important;grid-template-columns:max-content minmax(0,1fr);align-items:center}.calv>*{grid-column:1/-1}.calv>.seg{grid-column:1}.calv>.seg+.mv{grid-column:2}}
 @media(min-width:1500px){.flow:not(.solo)>.box:has(>.n4),.flow:not(.solo)>.box:has(>.n4)+.evs{break-after:column}}
+/* 등록 화면: 칸을 한곳에 모은다 */
+.fx>.lb{display:flex;align-items:center;justify-content:space-between}.fx>.lb .lk{min-height:40px;margin:-10px 0}.fx .ph{margin-top:10px}.when{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}.when>:first-child{grid-column:1/-1}
+@media(min-width:900px){.one>.flow{max-width:600px}.one .solo>.box.stack{display:flex;align-items:stretch;padding:20px}.when{grid-template-columns:1.3fr 1fr 1fr}.when>:first-child{grid-column:auto}.form>.flow{max-width:1040px;columns:2!important}:is(.b1,.b2).full{width:max-content;min-width:120px;min-height:42px;padding:0 22px;font-size:15px}.box.stack>.full{align-self:flex-start;justify-self:start}}
+@media(max-width:899px){.full{min-height:46px;font-size:15px}}
+.one .stack>.b1.full{margin-bottom:0}
