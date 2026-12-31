@@ -203,7 +203,6 @@ function month(m, act, sel, pl) { // 한 달 달력. 홈과 일정 화면이 함
 }
 const evPut = (f, p) => put('evt', f.eid || uid(), { t: f.et, d: f.ed, s: f.es || '', s2: f.et2 || '', e: f.ee > f.ed ? f.ee : '', pl: String(f.epl || '').trim(), rep: f.er || '없음', lv: f.lv || ((p || []).length ? 'c' : ''), p: p || [], memo: String(f.emo || '').trim(), ek: isSp(p) ? f.ek || '' : '', of: f.of || '' }, f.ed);
 const askLv = () => { $('[data-k=lv]')?.closest('.seg').scrollIntoView({ block: 'center' }); toast([...'abc'].map(lv).join(', ') + ' 가운데 하나를 선택해 주세요'); };
-const nm = t => String(t || '').replace(/\s/g, '').toLowerCase();
 const dupOf = (t, id) => nm(t) && all('task').find(x => x.id !== id && nm(x.t) === nm(t) && (x.rep || !x.s)); // 아직 살아 있는 같은 이름의 업무
 const dupT = (t, id) => { const x = dupOf(t, id); return x ? `같은 업무명이 있습니다: ${esc([pns(x), repN(x), x.due && md(x.due)].filter(Boolean).join(' · '))}` : ''; };
 const clampN = (n, a, b, or) => Math.min(b, Math.max(a, parseInt(n, 10) || or));
@@ -216,7 +215,7 @@ function sumT(f) { // 고른 주기와 마감을 한 줄로. 칸이 바뀌거나
 }
 const byQ = p => (p || []).some(id => (one('place', id)?.k || 'clu') !== 'clu'); // 분기마다 모아 점검하는 곳의 일인지
 const repT = x => x.rep === 'any' ? '수시' : x.rep === 'day' ? '상시·일일' : x.rep === 'week' ? `주간 · ${DOW[x.wd ?? 5]}요일` : x.rep === 'mon' ? '월간 · ' + (+x.dom === 31 || !x.dom ? '말일' : x.dom + '일' + (x.dom > 28 ? ' (없는 달은 말일)' : '')) : x.rep === 'year' ? `연간 · ${x.mon || 12}월 ${x.dom || 31}일` : '';
-const evN = x => x.k === 'evt' && x.p.length === 1 && !x.t.includes(pn(x.p[0])) ? pn(x.p[0]) + ' ' + x.t : x.t; // 달력 칸에는 어느 종목인지 앞에 붙인다
+const evN = x => { const p = x.k === 'evt' && x.p.length === 1 ? nm(pn(x.p[0])) : ''; return !p ? x.t : nm(x.t) === p ? x.t + (x.ek && x.ek !== '그 외' ? ' ' + x.ek : '') : nm(x.t).includes(p) ? x.t : pn(x.p[0]) + ' ' + x.t; }; // 띄어쓰기만 다른 이름은 같은 것으로 보고 두 번 적지 않는다. 달력 칸에는 어느 종목인지 앞에 붙인다
 const ekT = (k, t) => k && k !== t ? tag(k, 'a') + ' ' : '';
 const aRow = a => `<a class="row ev" ${a[5] ? `data-a="edEv" data-id="${a[5].id}" data-d="${a[0]}"` : ''} href="#${a[3]}"><em>${+a[0].slice(8)}일</em><span>${isAct(a) ? ekT(actK(a), a[1]) : ''}${esc(a[1])}<small>${esc(a[2])}</small></span></a>`;
 const evRow = (x, dd) => `<a class="row ev" ${x.k === 'evt' ? `data-a="edEv" data-id="${x.id}" data-d="${x.d || ''}" href="#cal"` : `href="#${x.k}/${x.id}"`}>${dd ? `<em>${x.d === ymd() ? '금일' : +x.d.slice(5, 7) + '/' + +x.d.slice(8) + ' ' + dw(x.d)}</em>` : ''}<span class="${x.done ? 'dim' : ''}">${ekT(x.ek, x.t)}${esc(x.t)}<small>${esc(x.m)}</small></span>${x.lv ? tag(esc(lv(x.lv)), 'lv' + x.lv) : tag('업무')}</a>`;
