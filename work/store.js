@@ -51,6 +51,7 @@ const Store = (() => {
       for (const [id, k, v] of l) if (mix(id, [[k, stamp || Math.max(now, (ts[id]?.[k] || 0) + 1), v]])) n++;
       if (n) { save(); Sync.edit(); } onChange(); return n;
     },
+    weak(id, k) { pull(); if (docs[id]?.i?.[k] && ts[id]?.[k] > 1) { ts = { ...ts, [id]: { ...ts[id], [k]: 1 } }; save(); } },
     pack, mix, keepMix: () => { save(); onChange('remote'); }, ping: () => onChange('sync'),
     get: id => docs[id] || {}, ids: pre => Object.keys(docs).filter(k => k.startsWith(pre)), all: () => docs, note: () => note
   };

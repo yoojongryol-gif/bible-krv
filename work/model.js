@@ -91,7 +91,7 @@ function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
 }
 
 /* ---------- 출석: 평균 = 나온 횟수 ÷ 모인 횟수. 그날의 인원표를 함께 남겨, 나중에 들어오거나 나간 사람도 맞게 센다 ---------- */
-const KINDS = () => cfg('att')?.l || [{ id: 'k1', n: '훈련' }], kindN = k => KINDS().find(x => x.id === k)?.n || '모임';
+const KINDS0 = [{ id: 'k1', n: '훈련' }], KINDS = () => cfg('att')?.l || KINDS0, kindN = k => KINDS().find(x => x.id === k)?.n || '모임';
 const members = (p, off) => all('mem').filter(x => x.p === p && !!x.off === !!off).sort((a, b) => a.n.localeCompare(b.n));
 const came = x => (x.m || []).filter(id => x.y?.[id]);
 const sess = (p, k, r) => all('att').filter(x => (!p || x.p === p) && (!k || x.k === k) && (!r || (x.d >= r[0] && x.d <= r[1]))).sort((a, b) => b.d.localeCompare(a.d));
