@@ -51,12 +51,13 @@ function pend(t = ymd()) { // 아직 안 한 일 모두. 되풀이 업무는 놓
   const out = [];
   all('task').forEach(x => {
     if (x.rep === 'any') return; // 있을 때만 하는 일은 '있음'을 눌러 한 번짜리 업무를 만들 때 비로소 할 일이 된다
-    if (!x.rep) { if (!x.s) out.push({ x, due: x.due || '' }); return; }
+    const soon = d => !isP(x) || (d && d <= add(t, 7)); // 쌓아 가는 업무는 진행률 칸에 있으니 마감이 가까울 때만 할 일에 나온다
+    if (!x.rep) { if (!x.s && soon(x.due)) out.push({ x, due: x.due || '' }); return; }
     const l = lateOf(x, t); if (l) out.push({ x, due: l });
     let d = occ(x, t); while (d < t || d < from(x)) d = step(x, d, 1);
     if (x.rep === 'day') { if (!st(x, d).s) out.push({ x, due: d }); return; }
     for (let i = 0; i < 3 && st(x, d).s; i++) d = step(x, d, 1);
-    if (gap(t, d) <= 30) out.push({ x, due: d });
+    if (gap(t, d) <= 30 && soon(d)) out.push({ x, due: d });
   });
   return out.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.x.t.localeCompare(b.x.t));
 }
@@ -68,9 +69,19 @@ function tiles(t = ymd()) {
 const at = (x, id) => (x.p || []).includes(id);
 const left = (id, P = pend()) => P.filter(i => id === '' ? !(i.x.p || []).length && (!i.x.lv || i.x.lv === 'c') : at(i.x, id));
 function setS(x, due, s) { // 상태를 바꾸면 한 날과 점검한 날이 남아 현황이 저절로 쌓인다
-  const o = st(x, due), t = ymd(), v = { s, d1: s ? o.d1 || t : '', d2: s === 2 ? t : '' };
+  const o = st(x, due), t = ymd(), v = { s, d1: s ? o.d1 || t : '', d2: s === 2 ? t : '' }; if (isP(x) && !s && o.s) v.pc = 0; // 다 한 것을 되돌리면 처음부터
   if (x.rep) put('log', logId(x, due), { k: x.id, due, ...v }, due); else put('task', x.id, v);
 }
+
+// 쌓아 가는 업무는 했는지가 아니라 몇 %인지로 점검한다. 연간 업무는 따로 정하지 않으면 %로 본다
+const isP = x => !!(x.rep !== 'day' && x.rep !== 'any' && (x.pct ?? (x.rep === 'year' ? 1 : 0)));
+const pcOf = (x, due) => { const o = st(x, due); return o.s ? 100 : o.pc || 0; };
+function setPc(x, due, n) { // 100%가 되면 했음이 되고, 점검한 날마다 그때의 %가 남는다
+  n = Math.min(100, Math.max(0, Math.round(n / 5) * 5)); if (n === pcOf(x, due)) return; const o = st(x, due), t = ymd(), v = { pc: n, h: { [t]: n }, s: n === 100 ? 1 : 0, d1: n === 100 ? o.d1 || t : '', d2: '' };
+  if (x.rep) put('log', logId(x, due), { k: x.id, due, ...v }, due); else put('task', x.id, v);
+}
+const pcHist = (x, due) => Object.entries(st(x, due).h || {}).sort((a, b) => a[0].localeCompare(b[0]));
+const pcList = (id, t = ymd()) => all('task').filter(x => isP(x) && (id == null || at(x, id)) && (x.rep || !x.s)).map(x => ({ x, due: due1(x, t) })).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 
 /* ---------- 과와 종목의 활동 내역 ---------- */
 function span(kind, n, t = ymd()) { // 한 달, 분기, 반기, 1년. n 은 앞뒤로 몇 번 옮겼는지
@@ -83,6 +94,7 @@ function acts(id, [a, b]) { // [날짜, 제목, 덧붙임, 갈 곳]
   all('log').forEach(l => { const x = l.s && inR(l.d1) && one('task', l.k); if (!x || !at(x, id)) return;
     if (x.rep === 'day') { const k = x.id + l.d1.slice(0, 7); daily[k] ??= [l.d1, x.t, 0, 'task/' + x.id, 't']; daily[k][2]++; if (l.d1 > daily[k][0]) daily[k][0] = l.d1; }
     else out.push([l.d1, x.t, l.s === 2 ? '점검 끝' : '했음', 'task/' + x.id, 't']); });
+  all('task').forEach(x => { if (!isP(x) || !at(x, id)) return; (x.rep ? all('log').filter(l => l.k === x.id) : [x]).forEach(l => { const H = Object.entries(l.h || {}).filter(y => inR(y[0]) && y[1] < 100).sort((p, q) => p[0].localeCompare(q[0])); if (H.length) out.push([H.at(-1)[0], x.t, '진행률 ' + H.at(-1)[1] + '%', 'task/' + x.id, 'p']); }); });
   Object.values(daily).forEach(x => out.push([x[0], x[1], x[2] + '번 함', x[3], x[4]]));
   all('pap').forEach(x => { if (x.p === id && x.s && inR(x.d1)) out.push([x.d1, x.t, '대회 서류', 'papers/' + x.ev, 'w']); });
   all('meet').forEach(x => { if (at(x, id) && inR(x.d)) out.push([x.d, x.t, '회의', 'meet/' + x.id, 'm']); });
