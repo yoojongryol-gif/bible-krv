@@ -152,10 +152,10 @@ const ekOf = x => !isSp(x.p) ? '' : x.ek || (EK.includes(x.t) ? x.t : '그 외')
 const isAct = a => a[4] === 'e' || a[4] === 'c' || (a[4] === 'a' && EK.includes(a[1])), actK = a => a[4] === 'e' ? ekOf(a[5]) || '그 외' : a[4] === 'c' ? '대회' : a[1]; // 활동 내역 한 줄이 어떤 활동인지
 // 종목 활동의 이름: 종목, 종류, 시작 시간, 꼬리표(tg: 어느 대회인지, 상대가 누구인지). 직접 적은 제목이 있는 예전 기록은 그 제목을 그대로 쓴다
 const ekStd = x => { const k = ekOf(x); return !!k && k !== '그 외' && (!x.t || nm(x.t) === nm(k)); };
-const evL = x => {
+const evL = (x, nt) => { // nt: 시간을 뺀 이름
   const P = x.p || [], k = ekOf(x), p = P.length === 1 && P[0] !== 'me' ? nm(pn(P[0])) : '';
   const b = ekStd(x) ? P.map(pn).join(', ') + (k === MO ? '' : ' ' + k) : !p ? x.t : nm(x.t) === p ? x.t + (k && k !== '그 외' ? ' ' + k : '') : nm(x.t).includes(p) ? x.t : pn(P[0]) + ' ' + x.t;
-  return b + (k && x.s ? ' ' + hm(x.s) : '') + (x.tg ? ' · ' + x.tg : '');
+  return b + (k && x.s && !nt ? ' ' + hm(x.s) : '') + (x.tg ? ' · ' + x.tg : '');
 };
 const evM = x => [ekOf(x) ? x.s2 && hms(x) : hms(x), x.pl]; // 이름에 없는 것만 작은 글로
 const attK = x => KINDS().find(k => k.n === x.t || k.n === x.ek); // 출석을 세는 일정이면 그 항목
@@ -163,11 +163,13 @@ const xhol = d => all('holx').find(x => x.d === d)?.n || hol(d);
 const evHit = (x, d) => (x.skip || []).includes(d) ? false : x.rep === '매일' ? d >= x.d : x.rep === '매주' ? d >= x.d && dw(d) === dw(x.d) : x.rep === '매월' ? d >= x.d && d.slice(8) === x.d.slice(8) : x.rep === '매년' ? d >= x.d && d.slice(5) === x.d.slice(5) : d >= x.d && d <= (x.e || x.d);
 const evOn = d => { const l = all('evt').filter(x => evHit(x, d)), of = l.map(x => x.of).filter(Boolean); return l.filter(x => !of.includes(x.id)); }; // 되풀이 일정에 그날 기록을 남기면 기록만 보인다
 function onDay(d, work, pl) { // 달력 한 칸: 일정, 행사, 회의, 업무
-  const l = evOn(d).map(x => ({ k: 'evt', id: x.id, r: x.rep, ek: ekStd(x) ? '' : ekOf(x), t: evL(x), lv: x.lv || 'c', s: x.s, p: x.p || [], m: [((x.p || []).length > 1 || at(x, 'me')) && !ekStd(x) ? x.p.map(pn).join(', ') : '', ...evM(x)].filter(Boolean).join(' · ') }));
-  all('tour').forEach(x => { if (x.d && d >= x.d && d <= tEnd(x)) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: [].concat(x.p || [], x.h || []), m: ['행사', hms(x), x.pl].filter(Boolean).join(' · ') }); });
-  all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: ['회의', hm(x.s)].filter(Boolean).join(' · ') }); });
-  l.sort((a, b) => (a.s || '').localeCompare(b.s || ''));
-  if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', p: x.p || [], done: !!st(x, d).s, m: [pns(x), hm(x.tm), x.pl].filter(Boolean).join(' · ') }); });
+  // t: 시간까지 든 이름, n: 시간을 뺀 이름, m: 덧붙임, m1: 시간을 뺀 덧붙임
+  const j = (...a) => a.filter(Boolean).join(' · ');
+  const l = evOn(d).map(x => { const w = ((x.p || []).length > 1 || at(x, 'me')) && !ekStd(x) ? x.p.map(pn).join(', ') : '', o = x.t === '일정' && String(x.memo || '').split('\n')[0]; return { k: 'evt', id: x.id, r: x.rep, ek: ekStd(x) ? '' : ekOf(x), t: evL(x), n: evL(x, 1), lv: x.lv || 'c', s: x.s, s2: x.s2, p: x.p || [], m: j(w, ...evM(x), o), m1: j(w, x.pl, o) }; });
+  all('tour').forEach(x => { if (x.d && d >= x.d && d <= tEnd(x)) l.push({ k: 'tour', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, s2: x.s2, p: [].concat(x.p || [], x.h || []), m: j('행사', hms(x), x.pl), m1: j('행사', x.pl) }); });
+  all('meet').forEach(x => { if (x.d === d) l.push({ k: 'meet', id: x.id, t: x.t, lv: x.lv || 'c', s: x.s, p: x.p || [], m: j('회의', hm(x.s)), m1: j('회의', x.pl) }); });
+  if (work) all('task').forEach(x => { if (x.rep === 'day' || x.rep === 'any') return; const due = x.rep ? occ(x, d) : x.due, w = /[cd]/.test(aff(x)) ? affN(aff(x)) : ''; if (due === d && (!x.rep || d >= from(x))) l.push({ k: 'task', id: x.id, t: x.t, lv: '', s: x.tm, p: x.p || [], done: !!st(x, d).s, m: j(w, pns(x), hm(x.tm), x.pl), m1: j(w, pns(x), x.pl) }); });
+  l.sort((a, b) => (a.k === 'task' && !a.s) - (b.k === 'task' && !b.s) || (a.s || '').localeCompare(b.s || '')); // 시간순. 시간이 없는 일정은 맨 위, 시간이 없는 업무는 맨 아래
   return pl ? l.filter(x => x.p.includes(pl) || (x.k === 'evt' && runs(x, pl))) : l;
 }
 function coming(n = 5, t = ymd(), w = 60, pl = '') { const l = []; for (let d = t, i = 0; i < w && l.length < n; i++, d = add(d, 1)) onDay(d, false, pl).forEach(x => { if ((x.r !== '매일' && x.k !== 'tour') || !l.some(y => y.id === x.id)) l.push({ ...x, d }); }); return l.slice(0, n); }
@@ -183,14 +185,14 @@ const ntOpen = x => !x.end;
 
 /* ---------- 골라 쓰는 문구: 처음 것은 누구나 쓰는 말만, 직접 적은 말은 사용자의 기록(phr)에 쌓인다 ---------- */
 const PHR = { w: ['자료 수집', '공문 작성', '장소 예약', '결과 보고', '취합', '공지', '보고', '예약', '점검', '자료 요청'], a: ['워크숍', '식사'], m: ['일정 확정', '담당자 지정', '다음 회의에서 재논의'], n: ['승인 대기', '자료 대기', '담당자 확인 필요'] };
-function phrs(k) { // 자주 쓴 차례. 직접 적은 말은 두 번째 쓸 때부터 앞에 나온다
+function phrs(k, hid) { // 자주 쓴 차례. 직접 적은 말은 두 번 넘게 썼을 때부터 나온다(a: 저절로 센 말). 설정에서 넣은 말은 바로 나온다
   const m = new Map(PHR[k].map((t, i) => [nm(t), { t, n: 1.5 - i / 100, ids: [] }]));
-  all('phr').filter(x => x.k === k).forEach(x => { const o = m.get(nm(x.t)) || { t: x.t, n: 0, ids: [] }; o.n += x.n || 0; o.x ||= x.x; o.ids.push(x.id); m.set(nm(x.t), o); });
-  return [...m.values()].filter(o => !o.x).sort((a, b) => b.n - a.n);
+  all('phr').filter(x => x.k === k).forEach(x => { const o = m.get(nm(x.t)) || { t: x.t, n: 0, ids: [], h: 1 }; o.n += x.n || 0; if ((x.n || 0) >= (x.a ? 3 : 2)) o.h = 0; o.x ||= x.x; o.ids.push(x.id); m.set(nm(x.t), o); });
+  return [...m.values()].filter(o => !o.x && (hid || !o.h)).sort((a, b) => b.n - a.n);
 }
 function learn(k, t) { // 적은 말에 있던 문구가 들어 있으면 그 문구를 센 것으로, 없으면 새 문구로 남긴다
   t = String(t || '').trim(); if (!t || t.length > 30 || t.includes('\n')) return; let r = nm(t); const hit = [];
-  [...phrs(k)].sort((a, b) => b.t.length - a.t.length).forEach(o => { if (r.includes(nm(o.t))) { hit.push(o); r = r.replace(nm(o.t), '|'); } });
-  (hit.length ? hit : [{ t, ids: [] }]).forEach(o => { const id = o.ids[0]; put('phr', id || uid(), id ? { n: (one('phr', id).n || 0) + 1 } : { k, t: o.t, n: 1 }); });
+  [...phrs(k, 1)].sort((a, b) => b.t.length - a.t.length).forEach(o => { if (r.includes(nm(o.t))) { hit.push(o); r = r.replace(nm(o.t), '|'); } });
+  (hit.length ? hit : [{ t, ids: [], h: 1 }]).forEach(o => { const id = o.ids[0]; put('phr', id || uid(), id ? { n: (one('phr', id).n || 0) + 1 } : { k, t: o.t, n: 1, ...(o.h ? { a: 1 } : {}) }); });
 }
 function unphr(k, t) { const L = all('phr').filter(x => x.k === k && nm(x.t) === nm(t)); if (L.length) L.forEach(x => put('phr', x.id, { x: 1 })); else put('phr', uid(), { k, t, n: 0, x: 1 }); }
