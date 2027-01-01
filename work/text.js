@@ -8,6 +8,7 @@ const add = (s, n) => { const d = toD(s); d.setDate(d.getDate() + n); return ymd
 const gap = (a, b) => Math.round((toD(b) - toD(a)) / 864e5);
 const days = ([a, b]) => { const l = []; for (let d = a; d <= b; d = add(d, 1)) l.push(d); return l; };
 const DOW = '일월화수목금토';
+const wk1 = d => add(d, -((toD(d).getDay() + 6) % 7)); // 그 주의 월요일. 달력과 '이번 주'가 함께 쓴다
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 /* 국가 공휴일: '관공서의 공휴일에 관한 규정' 제2·3조대로 계산한다. 음력 날짜, 선거일, 임시공휴일만 표로 둔다. 2031년부터는 표에 한 줄을 더해야 한다 */
 const LUNAR = { 2025: ['01-29', '05-05', '10-06'], 2026: ['02-17', '05-24', '09-25'], 2027: ['02-07', '05-13', '09-15'], 2028: ['01-27', '05-02', '10-03'], 2029: ['02-13', '05-20', '09-22'], 2030: ['02-03', '05-09', '09-12'] }; // 설날, 부처님오신날, 추석
@@ -29,6 +30,7 @@ function hols(y) { // { 날짜: 이름 }
   });
   return holMemo[y] = Object.fromEntries(Object.entries(H).sort().map(([d, l]) => [d, l.map(x => x[0]).join('·')]));
 }
+let lunF; const lunar = d => { try { lunF ??= new Intl.DateTimeFormat('ko-u-ca-dangi', { month: 'numeric', day: 'numeric' }); const p = lunF.formatToParts(toD(d)), g = t => p.find(x => x.type === t)?.value || ''; return lunF.resolvedOptions().calendar === 'dangi' ? g('month') + '/' + g('day') : ''; } catch (e) { return ''; } }; // 음력. 기기가 모르면 비워 둔다
 const hol = d => hols(d.slice(0, 4))[d] || '';
 /* ---------- 복사한 일정 글 읽기: 글에서 날짜, 시간, 장소, 제목을 찾아 일정으로 나눈다 ---------- */
 function readEvents(text, base, pick) { // base: 오늘, pick: 글에 날짜가 없을 때 쓸 날
