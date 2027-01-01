@@ -186,7 +186,7 @@ main .calv{display:flex!important;flex-flow:row wrap!important;align-items:cente
 .calv>.lg{margin-left:auto;gap:8px;flex-wrap:nowrap}.pill{display:inline-flex!important;align-items:center;min-height:40px;margin:0!important;border-radius:99px;background:#fff;color:var(--ink)!important;font-size:14px}.pill.sw{gap:8px;padding:0 14px 0 8px;cursor:pointer}.pill.sw input{width:24px!important;height:24px!important;margin:0;accent-color:var(--ac)}.pill select{height:40px;margin:0;padding:0 12px;border:0;border-radius:99px;font-size:14px}
 /* 달력: 오늘은 파란 동그라미, 고른 날은 옅은 칸 */
 .calv>.month{padding:10px 8px 8px;border-radius:22px;box-shadow:0 2px 14px rgba(27,77,184,.07)}.month>i{font-weight:600}.month button{gap:3px;padding:5px 2px 6px;border-top:1px solid #EDF0F5}.month button>b{align-self:flex-start;min-width:24px;height:24px;padding:0 3px;font-size:14px;line-height:24px;font-weight:500;text-align:center}
-.month>:nth-child(7n){color:#2457C5}.month>button:nth-child(7n){color:var(--ink)}.month>button:nth-child(7n):not(.sun)>b{color:#2457C5}
+.month>i.sat,.month .sat>b,.wk b.sat{color:#2457C5}
 .month button.now>b{border-radius:50%;padding:0;background:var(--ac);color:#fff!important;font-weight:700}.month [aria-pressed=true]{background:#EAF0FE;box-shadow:none;border-radius:14px}
 .month span{padding:2px;border-radius:7px}.month span>em{border-radius:5px}
 .calb .month button>b{min-width:20px;height:20px;line-height:20px;font-size:13px}
@@ -225,3 +225,17 @@ main.cols>.calv{align-content:flex-start}
 .row.ev>span{font-size:15px;line-height:20px}.row.ev>span small{font-size:13px;line-height:18px}.row.ev>em,:is(.dayb,.swp) .row.ev>em{font-size:13px}.row.ev .tag{padding:1px 7px;font-size:12px}
 @media(max-width:899px){:is(.dayb,.swp) .row.ev{min-height:46px;margin-bottom:6px;padding:6px 12px}.ev[class*=" k"]>em{width:58px}
 .month span{padding:2px 1px 2px 2px;font-size:11px;line-height:14px;letter-spacing:-.6px}.month span>em{display:none}.month u{font-size:10px;line-height:13px;letter-spacing:-.4px}.month button{min-height:54px}}
+/* 버전 41: 달력은 색을 채운 띠 한 줄씩. 월요일에 시작하고, 일정 화면에는 음력도 보인다 */
+.month button>b{align-self:center}.month button>small{align-self:center;margin-top:-3px;font-size:10px;line-height:13px;color:#5A6672}
+.month span,.month u{display:block;margin:0 1px;padding:1px 2px;border-radius:3px;overflow:hidden;white-space:nowrap;font-size:11px;line-height:15px;font-weight:600;text-align:center;letter-spacing:-.5px;color:#fff!important}
+.month u{background:#C8362E;text-decoration:none}.month .lva{background:#6B3FA8}.month .lvb{background:#237A50}.month .lvc{background:#2457C5}.month .lvd{background:#B23468}.month .lvt{background:#5B6773}.month span.done{opacity:.6;color:#fff!important}
+.month span>em,.month :is(.lva,.lvb,.lvc,.lvd)>em{background:rgba(255,255,255,.25)}.month .out{opacity:.45}
+.fab i{font-style:normal;margin-right:4px}
+@media(max-width:899px){
+#app[data-r=cal]:has(main.cal){background:#fff}main.cal{padding-bottom:88px}
+.calv>.month.big{width:auto;flex:1 0 100%;margin:0 -12px;padding:0;border-radius:0;box-shadow:none}.month.big>i{line-height:24px}.month.big button{min-height:calc((100dvh - 232px - env(safe-area-inset-bottom) - env(safe-area-inset-top))/var(--w));gap:2px;padding:4px 0 6px}.month.big [aria-pressed=true]{background:#F0F1F3;border-radius:0}
+.cal .dayb{box-shadow:none;border:1px solid var(--line)}
+#app[data-r=cal] .fab{position:fixed;z-index:5;right:16px;bottom:calc(74px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;justify-content:center;border-radius:50%;box-shadow:0 4px 14px rgba(16,27,38,.28)}.fab i{margin:0;font-size:30px;font-weight:400;line-height:1}.fab span{display:none}
+}
+@media(min-width:900px){.cal .month span,.cal .month u,.calb .month span,.calb .month u{font-size:12px;line-height:17px;letter-spacing:0;padding:1px 5px}.month.big button>small{font-size:12px;line-height:15px}}
+@media(max-width:899px){.cal .dayb{scroll-margin-bottom:84px}main.cal1{padding-bottom:88px}#app[data-r=cal]:has([data-a=evSave]) .fab{display:none}}

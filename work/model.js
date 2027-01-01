@@ -70,7 +70,7 @@ function pend(t = ymd()) { // 아직 안 한 일 모두. 정기 업무는 놓친
   });
   return out.sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.x.t.localeCompare(b.x.t));
 }
-const sat = t => add(t, 6 - toD(t).getDay()), week = t => [add(sat(t), -6), sat(t)].map(d => +d.slice(5, 7) + '/' + +d.slice(8)).join('~'); // 한 주는 일요일부터 토요일까지. '이번 주'는 어디서나 이 기준을 쓴다
+const wkE = t => add(wk1(t), 6), week = t => [wk1(t), wkE(t)].map(d => +d.slice(5, 7) + '/' + +d.slice(8)).join('~'); // 한 주는 월요일부터 일요일까지. '이번 주'는 어디서나 이 기준을 쓴다
 const miss = x => [x.np ? (x.nl ? '담당·소속 미정' : '담당 미정') : x.nl && '소속 미정', !x.rep && !x.due && '날짜 없음'].filter(Boolean); // 아직 비어 있는 뼈대. nl: 소속을, np: 담당을 정하지 않고 저장한 업무(공통을 고른 것과 다르다)
 // 소속: 세 단계와 동아리(d). 담당을 고르면 저절로 정해진다. cl: 동아리를 정하지 않고 소속만 동아리로 고른 것
 const affOf = (p, com) => (p || []).length ? (p.some(id => one('place', id)?.k === 'clu') && !p.some(id => /^(div|spo)$/.test(one('place', id)?.k)) ? 'd' : 'c') : com ? 'c' : '';
@@ -80,7 +80,7 @@ const waits = x => String(x.memo || '').split(/[,\n]/).map(t => t.trim()).filter
 const tidy = () => all('task').filter(x => (x.rep || !x.s) && miss(x).length).map(x => ({ x, due: due1(x) }));
 function tiles(t = ymd()) {
   const P = pend(t), late = P.filter(i => i.due && i.due < t), on = P.filter(i => i.due >= t);
-  return { late, day: on.filter(i => i.due === t), week: on.filter(i => i.due <= sat(t)), mon: on.filter(i => i.due <= add(t, 30)) };
+  return { late, day: on.filter(i => i.due === t), week: on.filter(i => i.due <= wkE(t)), mon: on.filter(i => i.due <= add(t, 30)) };
 }
 const at = (x, id) => (x.p || []).includes(id);
 const left = (id, P = pend()) => P.filter(i => id === '' ? !i.x.np && !i.x.cl && !(i.x.p || []).length && (!i.x.lv || i.x.lv === 'c') : at(i.x, id));
